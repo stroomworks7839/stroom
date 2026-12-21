@@ -55,6 +55,7 @@ import stroom.util.shared.ResourceKey;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 
+import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -118,7 +119,9 @@ class ShapeshifterEditorService {
     /// @param request the pattern and its flags
     /// @return what it is
     public ShapeshifterPatternInfo patternInfo(final ShapeshifterPatternRequest request) {
-        final PatternInfo info = PatternInfo.inspect(request.getPattern());
+        // Validity is per encoding: `\p{L}` is refused under RAW, a character a table cannot
+        // express under that table, and the editor called both valid (design 59 E7)
+        final PatternInfo info = PatternInfo.inspectAs(request.getPattern(), request.getEncoding());
         final List<ShapeshifterPatternInfo.Group> groups = info.groups().stream()
                 .map(group -> new ShapeshifterPatternInfo.Group(group.index(), group.name(), group.start(),
                         group.end()))
@@ -161,9 +164,20 @@ class ShapeshifterEditorService {
                 : servicesProvider.get().forPreview());
         if (request.getSample() != null) {
             // In the charset it was shown in, where it came from a trace: a binary record's text
-            // is its bytes a byte to a character, and encoded as UTF-8 would be other bytes
+            // is its bytes a byte to a character, and encoded as UTF-8 would be other bytes. Text
+            // pasted is written as the project declares its source, so a UTF-16 project is tried
+            // on UTF-16 bytes (design 59 Q5), and said where it cannot be
             final String text = request.getSample();
-            return run.whole(text.getBytes(ShownText.ofSample(request.getSampleEncoding(), text)));
+            final String asked = request.getSampleEncoding() != null
+                    ? request.getSampleEncoding()
+                    : declaredCharset(project);
+            final Charset charset = ShownText.ofSample(asked, text);
+            if (asked != null && !charset.name().equalsIgnoreCase(asked)
+                && !charset.aliases().contains(asked)) {
+                compiling.add(0, message(Severity.WARNING, "The sample cannot be written in " + asked
+                                                           + ", so it is tried as UTF-8"));
+            }
+            return run.whole(text.getBytes(charset));
         }
         try {
             if (request.getSampleFile() != null) {
@@ -182,11 +196,22 @@ class ShapeshifterEditorService {
                 throw e;
             }
             // The sample could not be read - gone, or not this caller's to see. The editor shows
-            // it as a message rather than an error page, since the project may still be sound.
-            return new ShapeshifterTrace(false, false, "", null, List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), 0, List.of(),
-                    List.of(message(Severity.FATAL, "The sample could not be read: " + e.getMessage())), 0);
+            // it as a message rather than an error page, since the project may still be sound,
+            // and what its compile said is said too
+            return run.unreadable(e.getMessage());
         }
+    }
+
+    // The charset a project declares its source in, or null where it declares none a pasted
+    // sample can be written in: auto, raw, or an encoding this build has no charset for
+    private static String declaredCharset(final Project project) {
+        if (project == null || project.source() == null) {
+            return null;
+        }
+        final Encoding declared = Encoding.fromLabel(project.source().encoding());
+        return declared == null || declared == Encoding.AUTO || declared.charset() == null
+                ? null
+                : declared.charset().name();
     }
 
     /// Lets go of a sample file the caller uploaded and has since replaced (design 50 step 4d2).

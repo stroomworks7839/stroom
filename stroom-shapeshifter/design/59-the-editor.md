@@ -1,9 +1,9 @@
 # Design 59 — The editor: how the Shapeshifter editor is put together, and how it should be
 
 Status: proposed 2026-12-21; §7 ruled 2026-12-21, every question as recommended (ledger
-59/Q1 to Q8); T1 built 2026-12-21 (§6.1), T2 (§6.2). Answers design 55 Q9 (a second analysis, of the
-editor and the wire DTOs, after Q6 to Q8 were ruled). Next: T3, before design 55's hot
-steps (Q4).
+59/Q1 to Q8); T1 built 2026-12-21 (§6.1), T2 (§6.2), T3 (§6.3). Answers design 55 Q9 (a second
+analysis, of the editor and the wire DTOs, after Q6 to Q8 were ruled). Next: design 55's hot
+steps S10 to S14 (Q4), then T4.
 
 *Five read-only analyses (the editor's model layer; body and instruction editing; the document
 shell, template navigation and run panes; patterns, regex and sample; the wire DTOs and the
@@ -431,6 +431,47 @@ Shapeshifter stories with the GWT compile, then the run stories again after thei
 `AnEditDuringARunThatFailsIsRun` asserts that the edit's run was asked for, which the code before
 T2 never asked.
 
+### 6.3 T3, as built (2026-12-21)
+
+| | Fix | Proved by |
+|---|---|---|
+| E7 | `ShapeshifterPatternRequest` carries the encoding the regex's template matches in (`Templates.matchEncoding`: its own, else the project's); `PatternInfo.inspectAs` looks under it, as UTF-8 where the label is none, `auto`, unknown or of the transcode family | `TestShapeshifterEditorService.patternInfoLooksUnderTheTemplatesEncoding`, `TestTemplates` |
+| E8 | `PreviewRun.unreadable`: a sample that cannot be read keeps the compile's result, its messages after the sample's and its notes | `TestShapeshifterEditorService.aSampleThatCannotBeReadKeepsWhatTheCompileSaid`, `aFileNoLongerHeldIsSaid` |
+| E14 | `TraceChars.shownOf`: content a frame reported of its own is shown as output is, UTF-8 where it is and a byte to a character where not, its text and every offset into it counted alike; slices of it follow it | `TestTraceChars.aFramesOwnContentThatIsNoTextIsCountedAsItIsShown` |
+| E15 | Attempts past the cap are said; spans and instructions converted to characters are labelled `CHARS` (`ShapeshifterTrace.CHARS`), the stories' and client tests' fixtures with them. `attemptsSeen` stays until T8 drops it | `TestShapeshifterEditorService.attemptsPastTheCapAreSaid`, `previewRunsTheSampleAndReturnsTheTrace` |
+| Q5 | Pasted text is written in the charset the project declares, a warning and UTF-8 where it cannot be; the Data section says `· as <encoding>` where that is not UTF-8 | `TestShapeshifterEditorService.aPastedSampleIsWrittenAsTheProjectDeclares` and its fallback; `TestSampleSource` |
+| Q6 | `ShapeshifterResourceImpl.preview` is manually logged: a stored record's reading goes through `PipelineEventLog.stepStream` with stepping's event id, a sample that could not be read or a run that threw as its failure; text and files are not audited | `TestShapeshifterResourceImpl` |
+
+**Review (read-only, independent), applied:** Q5 made a sample sent with no charset mean the
+project's, while the client sent none for text taken from a frame's own content, so a trial ran
+on other bytes than the run had (1: `TraceModel.encodingOf` now always names one); own content
+shown a byte to a character had no charset to be sent back in (2: `Frame.contentEncoding`); the
+editor dropped E8's notes behind a guard whose comment had become false (3); a trial over a file
+no longer held, of a project that compiled, fell through to "0 records" (4: `paint` tests the
+read first, and the story `ShapeshifterNative/AFileNoLongerHeldIsSaid` now sends the shape the
+server does); the attempts message fired for attempts left out past the input shown, not only at
+the cap, and came after the compile's (5); a UTF-16 source, pasted or stored, was marked at half
+its offsets, as the engine counts in the UTF-8 it transcodes to (6, older than T3 for stored
+records: a transcoded run is now indexed over that UTF-8, and named in the charset it came in);
+a CJK source was shown a byte to a character (7, the same fix); the Data label read spaces in a
+label unlike the engine (8); one story fixture still said `BYTES` (9); the audit's id is
+`SourceLocation.getIdentifierString`, and text or a file is held not audited by a test; E7's test
+named an encoding the engine does not know, and now tries a table encoding too. **Left:** an
+encoding a template inherits through dispatch is not followed by E7 (as the code says); `explain`
+and `explode` still look as UTF-8; a run that throws before it reads a record is audited as a
+failed read; the audit names no Shapeshifter document, as the request carries none; an unknown
+label in the Data line is said as written, which the compile refuses by name; a CJK source whose
+project does not compile is still shown a byte to a character.
+
+Gate: the pipeline and client tests and the engine's pattern tests; Checkstyle on the shared,
+client, engine, pipeline and workbench modules; all 361 Shapeshifter stories with the GWT compile,
+after the review's fixes. Run against the code before their fixes, and failing there: E14's and
+Q5's tests, the UTF-16 test, and the stories
+`ShapeshifterNotes/ANoteFollowsTheCompileWhenTheSampleCannotBeRead` and
+`ShapeshifterNative/AFileNoLongerHeldIsSaid`. E7's, E8's, E15's and Q6's tests were not run
+so; each asserts what the code before could not give (an encoding the request did not carry, the
+compile's result it dropped, a message it never said, a label it never used, a call it never made).
+
 ---
 
 ## 7. Questions for the owner
@@ -453,7 +494,7 @@ T2 never asked.
 ## 8. Unverified
 
 - E10's consequence (what a crafted colour can make CSS fetch) and E14's reach (whether a real
-  run decodes non-UTF-8 own content) were not tried.
+  run decodes non-UTF-8 own content) were not tried; T3 fixed E14 against a recorder fed by hand.
 - E11, E18 and the inferred items under §4.1 are read from the code, not timed or reproduced;
   T2 fixed E11 and E18 without a story for either, and its review's H1 without one (§6.2).
 - The trace's size at its caps (§4.9) is an estimate.

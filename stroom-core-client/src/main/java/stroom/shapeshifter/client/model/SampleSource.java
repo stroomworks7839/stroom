@@ -18,6 +18,8 @@ package stroom.shapeshifter.client.model;
 
 import stroom.pipeline.shared.SourceLocation;
 
+import java.util.Locale;
+
 /// Where the sample came from (design 18 Q2, design 44 §5). The document never holds data, so
 /// the editor holds only this — a record to read, or text an author pasted — and sends it with
 /// every run. A record is re-read each time, so a feed that moved on is seen to have moved on.
@@ -82,5 +84,22 @@ public final class SampleSource {
     /// What the crumb says the sample is.
     public String getLabel() {
         return label;
+    }
+
+    /// What the crumb says the sample is, under the encoding the project declares: pasted text is
+    /// written in it before it is run (design 59 Q5), so where that is not UTF-8 the label says
+    /// so. A record is read as it is stored, and its label is its own.
+    ///
+    /// @param encoding the project's source encoding, or null
+    /// @return the label
+    public String labelUnder(final String encoding) {
+        if (text == null || encoding == null) {
+            return label;
+        }
+        // Spelled as the engine reads labels: case, hyphens, underscores and spaces ignored
+        final String plain = encoding.toLowerCase(Locale.ROOT).replace("-", "").replace("_", "").replace(" ", "");
+        return plain.isEmpty() || "auto".equals(plain) || "utf8".equals(plain) || "raw".equals(plain)
+                ? label
+                : label + " · as " + encoding.trim();
     }
 }

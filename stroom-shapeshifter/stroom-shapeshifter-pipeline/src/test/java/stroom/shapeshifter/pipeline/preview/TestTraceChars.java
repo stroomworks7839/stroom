@@ -71,4 +71,46 @@ class TestTraceChars {
 
         assertThat(chars.input()).isEqualTo("ab");
     }
+
+    @Test
+    void aFramesOwnContentThatIsNoTextIsCountedAsItIsShown() {
+        // Design 59 E14: content a frame reported of its own was shown decoded as UTF-8, while
+        // offsets into it counted a continuation byte as no character, so a group past a byte
+        // that was not UTF-8 was marked short of where it was
+        final TraceRecorder recorder = new TraceRecorder();
+        recorder.onMatch(1, Instrument.ROOT_FRAME, "t", "t", 0, 5, Instrument.NOT_A_SLICE, 0, 1, 0);
+        recorder.onMatchContent(1, new byte[]{'a', (byte) 0x80, (byte) 0x80, 'b', 'c'});
+        recorder.onGroups(1, "t", 1, new String[]{null, null}, new int[]{0, 3}, new int[]{5, 2});
+        // A slice of it, shown as what it is a slice of is
+        recorder.onMatch(2, 1, "u", "u", 0, 5, 3, 2, 1, 1);
+
+        final TraceChars chars = new TraceChars(recorder, new byte[5], ShownText.UTF_8, new byte[0]);
+
+        final ShapeshifterTrace.Frame own = chars.frames().get(0);
+        assertThat(own.getContent()).isEqualTo("a\u0080\u0080bc");
+        assertThat(own.getContentEncoding()).as("so text taken from it is sent back as these bytes")
+                .isEqualTo("ISO-8859-1");
+        assertThat(own.getContentLength()).isEqualTo(5);
+        assertThat(chars.groups()).filteredOn(group -> group.getIndex() == 1)
+                .extracting(ShapeshifterTrace.Group::getContentOffset, ShapeshifterTrace.Group::getContentLength)
+                .containsExactly(tuple(3, 2));
+        assertThat(chars.frames().get(1)).extracting(ShapeshifterTrace.Frame::getContentOffset,
+                ShapeshifterTrace.Frame::getContentLength).containsExactly(3, 2);
+    }
+
+    @Test
+    void aFramesOwnContentThatIsUtf8IsShownAsUtf8() {
+        final TraceRecorder recorder = new TraceRecorder();
+        recorder.onMatch(1, Instrument.ROOT_FRAME, "t", "t", 0, 3, Instrument.NOT_A_SLICE, 0, 1, 0);
+        recorder.onMatchContent(1, "éb".getBytes(StandardCharsets.UTF_8));
+        recorder.onGroups(1, "t", 1, new String[]{null, null}, new int[]{0, 2}, new int[]{3, 1});
+
+        final TraceChars chars = new TraceChars(recorder, new byte[3], ShownText.UTF_8, new byte[0]);
+
+        assertThat(chars.frames().get(0).getContent()).isEqualTo("éb");
+        assertThat(chars.frames().get(0).getContentEncoding()).isEqualTo("UTF-8");
+        assertThat(chars.groups()).filteredOn(group -> group.getIndex() == 1)
+                .extracting(ShapeshifterTrace.Group::getContentOffset, ShapeshifterTrace.Group::getContentLength)
+                .containsExactly(tuple(1, 1));
+    }
 }

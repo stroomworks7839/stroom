@@ -163,14 +163,14 @@ public final class ShapeshifterSplitStories {
                 {"templateId": "00000000-0000-0000-0000-000000000004", "attempts": 1, "matched": 1, "nanos": 0}
               ],
               "outputs": [
-                {"frameId": 1, "offset": 0, "length": 924, "unit": "BYTES"},
-                {"frameId": 3, "offset": 216, "length": 696, "unit": "BYTES"}
+                {"frameId": 1, "offset": 0, "length": 924, "unit": "CHARS"},
+                {"frameId": 3, "offset": 216, "length": 696, "unit": "CHARS"}
               ],
               "instructions": [
-                {"frameId": 1, "index": 0, "offset": 0, "length": 216, "unit": "BYTES"},
-                {"frameId": 1, "index": 1, "offset": 216, "length": 696, "unit": "BYTES"},
-                {"frameId": 1, "index": 2, "offset": 912, "length": 12, "unit": "BYTES"},
-                {"frameId": 3, "index": 1, "offset": 216, "length": 696, "unit": "BYTES"}
+                {"frameId": 1, "index": 0, "offset": 0, "length": 216, "unit": "CHARS"},
+                {"frameId": 1, "index": 1, "offset": 216, "length": 696, "unit": "CHARS"},
+                {"frameId": 1, "index": 2, "offset": 912, "length": 12, "unit": "CHARS"},
+                {"frameId": 3, "index": 1, "offset": 216, "length": 696, "unit": "CHARS"}
               ],
               "messages": [],
               "runNanos": 210000

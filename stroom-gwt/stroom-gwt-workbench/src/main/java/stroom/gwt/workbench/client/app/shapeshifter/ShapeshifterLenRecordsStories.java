@@ -113,10 +113,10 @@ public final class ShapeshifterLenRecordsStories {
               "attemptsSeen": 3,
               "timings": [{"templateId": "fixture-root", "attempts": 3, "matched": 3, "nanos": 0}],
               "outputs": [
-                {"frameId": 1, "offset": 0, "length": 57, "unit": "BYTES"},
-                {"frameId": 2, "offset": 0, "length": 20, "unit": "BYTES"},
-                {"frameId": 3, "offset": 20, "length": 18, "unit": "BYTES"},
-                {"frameId": 4, "offset": 38, "length": 19, "unit": "BYTES"}
+                {"frameId": 1, "offset": 0, "length": 57, "unit": "CHARS"},
+                {"frameId": 2, "offset": 0, "length": 20, "unit": "CHARS"},
+                {"frameId": 3, "offset": 20, "length": 18, "unit": "CHARS"},
+                {"frameId": 4, "offset": 38, "length": 19, "unit": "CHARS"}
               ],
               "instructions": [],
               "messages": [],

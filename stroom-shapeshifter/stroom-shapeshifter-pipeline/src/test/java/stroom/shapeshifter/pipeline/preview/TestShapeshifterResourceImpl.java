@@ -18,8 +18,11 @@ package stroom.shapeshifter.pipeline.preview;
 
 import stroom.docref.DocRef;
 import stroom.docstore.api.DocumentResourceHelper;
+import stroom.pipeline.PipelineEventLog;
+import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.pipeline.doc.ShapeshifterStore;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
+import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPatternRequest;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterText;
@@ -29,6 +32,7 @@ import stroom.util.shared.EntityServiceException;
 import stroom.util.shared.ResourceKey;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.util.List;
@@ -43,8 +47,9 @@ class TestShapeshifterResourceImpl {
     private final ShapeshifterStore store = Mockito.mock(ShapeshifterStore.class);
     private final DocumentResourceHelper helper = Mockito.mock(DocumentResourceHelper.class);
     private final ShapeshifterEditorService editor = Mockito.mock(ShapeshifterEditorService.class);
+    private final PipelineEventLog eventLog = Mockito.mock(PipelineEventLog.class);
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(() -> store, () -> helper,
-            () -> editor);
+            () -> editor, () -> eventLog);
 
     /// A document is written only under its own uuid.
     @Test
@@ -99,6 +104,69 @@ class TestShapeshifterResourceImpl {
         resource.forgetSample(sample);
 
         Mockito.verify(editor).forgetSample(sample);
-        Mockito.verifyNoInteractions(store, helper);
+        Mockito.verifyNoInteractions(store, helper, eventLog);
+    }
+
+    /// A preview over a stored record reads stream data on the caller's behalf, and is audited
+    /// as stepping audits it (design 59 Q6).
+    @Test
+    void aPreviewOfAStoredRecordIsAudited() {
+        final SourceLocation location = SourceLocation.builder(42L).withPartIndex(1L).withRecordIndex(4L)
+                .withChildStreamType("Raw Events").build();
+        final ShapeshifterPreviewRequest preview = new ShapeshifterPreviewRequest("{}", null, location);
+        final ShapeshifterTrace trace = Mockito.mock(ShapeshifterTrace.class);
+        Mockito.when(trace.isSampleRead()).thenReturn(true);
+        Mockito.when(editor.preview(preview)).thenReturn(trace);
+
+        assertThat(resource.preview(preview)).isSameAs(trace);
+
+        Mockito.verify(eventLog).stepStream("42:2:5", null, "Raw Events", null, null);
+    }
+
+    @Test
+    void aPreviewOfTextOrAFileIsNotAudited() {
+        // Text is the caller's own, and it is run in preference to a record the request also names
+        final ShapeshifterPreviewRequest text = new ShapeshifterPreviewRequest("{}", "abc",
+                SourceLocation.builder(42L).build());
+        final ShapeshifterPreviewRequest file = new ShapeshifterPreviewRequest("{}",
+                new ResourceKey("k-1", "sample.parquet"));
+        final ShapeshifterTrace trace = Mockito.mock(ShapeshifterTrace.class);
+        Mockito.when(trace.isSampleRead()).thenReturn(true);
+        Mockito.when(editor.preview(Mockito.any())).thenReturn(trace);
+
+        resource.preview(text);
+        resource.preview(file);
+
+        Mockito.verifyNoInteractions(eventLog);
+    }
+
+    @Test
+    void aStoredRecordThatCouldNotBeReadIsAuditedAsAFailure() {
+        final ShapeshifterPreviewRequest preview = new ShapeshifterPreviewRequest("{}", null,
+                SourceLocation.builder(42L).build());
+        final ShapeshifterTrace trace = Mockito.mock(ShapeshifterTrace.class);
+        Mockito.when(trace.isSampleRead()).thenReturn(false);
+        Mockito.when(trace.getMessages()).thenReturn(List.of(
+                new ShapeshifterMessage("FATAL", "The sample could not be read: no permission")));
+        Mockito.when(editor.preview(preview)).thenReturn(trace);
+        final ArgumentCaptor<Throwable> failure = ArgumentCaptor.forClass(Throwable.class);
+
+        resource.preview(preview);
+
+        Mockito.verify(eventLog).stepStream(Mockito.eq("42:1:1"), Mockito.isNull(), Mockito.isNull(), Mockito.isNull(),
+                failure.capture());
+        assertThat(failure.getValue()).hasMessage("The sample could not be read: no permission");
+    }
+
+    @Test
+    void aRunThatFailsOverAStoredRecordIsAuditedAndThrown() {
+        final ShapeshifterPreviewRequest preview = new ShapeshifterPreviewRequest("{}", null,
+                SourceLocation.builder(42L).build());
+        final IllegalStateException thrown = new IllegalStateException("the run broke");
+        Mockito.when(editor.preview(preview)).thenThrow(thrown);
+
+        assertThatThrownBy(() -> resource.preview(preview)).isSameAs(thrown);
+
+        Mockito.verify(eventLog).stepStream("42:1:1", null, null, null, thrown);
     }
 }

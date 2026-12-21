@@ -25,6 +25,7 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.report.TraceRecorder;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.pipeline.run.CopyPlace;
 import stroom.shapeshifter.pipeline.run.PipelineRun;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
@@ -32,6 +33,7 @@ import stroom.shapeshifter.shared.ShapeshifterTrace;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -95,8 +97,29 @@ final class PreviewRun {
         final long begun = System.nanoTime();
         Shapeshifter.runWhole(compiled, input, new XmlByteSink(out), recorder);
         final long runNanos = System.nanoTime() - begun;
-        return traced(recorder, input, shown, out.toByteArray(), new ArrayList<>(compiling), runNanos)
+        final List<ShapeshifterMessage> messages = new ArrayList<>();
+        sayAttemptsLeftOut(recorder, messages);
+        messages.addAll(compiling);
+        return traced(recorder, input, shown, out.toByteArray(), messages, runNanos, compiled)
                 .withNotes(ProjectNotes.of(compiled));
+    }
+
+    /// No run, as the sample could not be read: the project's compile is said all the same, its
+    /// messages after the sample's and its notes kept, since the project may be sound and the
+    /// trace keeps whether the sample was read apart from whether the project compiled for exactly
+    /// this (design 59 E8).
+    ///
+    /// @param why why the sample could not be read
+    /// @return the trace
+    ShapeshifterTrace unreadable(final String why) {
+        final List<ShapeshifterMessage> messages = new ArrayList<>();
+        messages.add(message(Severity.FATAL, "The sample could not be read: " + why));
+        messages.addAll(compiling);
+        final ShapeshifterTrace trace = new ShapeshifterTrace(compiled != null, false, "", null, List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), 0, List.of(), messages, 0);
+        return compiled == null
+                ? trace
+                : trace.withNotes(ProjectNotes.of(compiled));
     }
 
     /// A run over a stored record or a file chosen, read whole by the run and shown in part.
@@ -161,9 +184,22 @@ final class PreviewRun {
             messages.add(message(Severity.INFO, "The first " + recorder.said().size() + " of the run's "
                                                 + recorder.saidSeen() + " messages are shown"));
         }
+        sayAttemptsLeftOut(recorder, messages);
         messages.addAll(compiling);
         final byte[] output = kept(out, recorder);
-        return traced(recorder, input, shown, output, messages, runNanos[0]).withNotes(ProjectNotes.of(compiled));
+        return traced(recorder, input, shown, output, messages, runNanos[0], compiled)
+                .withNotes(ProjectNotes.of(compiled));
+    }
+
+    // Attempts past the cap are counted, not kept, and said, where nothing else would say it
+    // (design 59 E15). Only the cap is said: attempts past the input shown, or in a match not
+    // kept, are left out with what they were tried in, as the messages above say
+    private static void sayAttemptsLeftOut(final TraceRecorder recorder, final List<ShapeshifterMessage> messages) {
+        if (recorder.attempts().size() >= TraceRecorder.ATTEMPT_CAP) {
+            messages.add(message(Severity.INFO, "The trace keeps " + recorder.attempts().size()
+                                                + " attempts, and the run made " + recorder.attemptsSeen()
+                                                + "; the timings count them all"));
+        }
     }
 
     // Where the input shown is only the head of a sample not run over, which part it is
@@ -225,19 +261,31 @@ final class PreviewRun {
                                             final ShownText shown,
                                             final byte[] output,
                                             final List<ShapeshifterMessage> messages,
-                                            final long runNanos) {
+                                            final long runNanos,
+                                            final CompiledProject compiled) {
         for (final TraceRecorder.Said said : recorder.said()) {
             messages.add(new ShapeshifterMessage(said.message().severity().name(), said.message().text(),
                     said.frameId()));
         }
         // The client holds strings: every offset crosses the wire in characters (TraceChars).
-        final TraceChars chars = new TraceChars(recorder, input, shown, output);
+        // A source of the transcode family - UTF-16, the CJK multi-byte encodings - is decoded to
+        // UTF-8 before the run, which counts its offsets in that, so they are converted over the
+        // text as UTF-8; it is still named in the charset it came in, which text sent back is
+        // written in (design 59 Q5, from the review of T3)
+        final Encoding transcodeFrom = compiled.transcodeFrom();
+        final TraceChars chars = transcodeFrom == null
+                ? new TraceChars(recorder, input, shown, output)
+                : new TraceChars(recorder, new String(input, transcodeFrom.charset())
+                        .getBytes(StandardCharsets.UTF_8), ShownText.UTF_8, output);
+        final String inputEncoding = transcodeFrom == null
+                ? shown.charset().name()
+                : transcodeFrom.charset().name();
         return new ShapeshifterTrace(true, true, chars.input(), chars.output(),
                 chars.frames(),
                 chars.captures(), chars.groups(), chars.outputs(), chars.attempts(),
                 chars.instructions(),
                 recorder.attemptsSeen(),
-                timings(recorder), messages, runNanos, shown.charset().name())
+                timings(recorder), messages, runNanos, inputEncoding)
                 .withDeclared(chars.declared());
     }
 

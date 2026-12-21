@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.RegexFlags;
+import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.regex.BytePattern;
 import stroom.shapeshifter.regex.Encoding;
 import stroom.shapeshifter.regex.Flag;
@@ -58,6 +59,26 @@ public record PatternInfo(boolean valid, String error, List<Group> groups) {
     /// Inspect a pattern, as UTF-8 — the default the encoding-aware overload generalises.
     public static PatternInfo inspect(final String pattern) {
         return inspect(pattern, Encoding.UTF_8);
+    }
+
+    /// Inspect a pattern under the encoding a label names, as an editor names it (design 59 E7).
+    /// UTF-8 where it names none, an unknown one, `auto`, or one the regex library has no
+    /// lowering for: the compile refuses an unknown label by name, and the transcode family is
+    /// decoded to UTF-8 before any regex sees it.
+    ///
+    /// @param pattern the pattern
+    /// @param label   the encoding's label, or null
+    /// @return what the pattern is under it
+    public static PatternInfo inspectAs(final String pattern, final String label) {
+        final stroom.shapeshifter.engine.text.Encoding named =
+                stroom.shapeshifter.engine.text.Encoding.fromLabel(label);
+        if (named == null || named == stroom.shapeshifter.engine.text.Encoding.AUTO || !named.isAvailable()) {
+            return inspect(pattern);
+        }
+        final Encoding mapped = RegexEncodings.forMatch(named);
+        return mapped == null
+                ? inspect(pattern)
+                : inspect(pattern, mapped);
     }
 
     /// Inspect a pattern for an encoding, because validity is per-encoding:

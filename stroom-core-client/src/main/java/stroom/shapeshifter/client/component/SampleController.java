@@ -75,7 +75,8 @@ public class SampleController extends Controller {
     private String colour;
     private String seed;
     // The charset the seed was shown in, and so the one the box's text is sent back in: a binary
-    // record's text is its bytes a byte to a character (design 46 §6.5). Null is UTF-8.
+    // record's text is its bytes a byte to a character (design 46 §6.5). Null is the project's
+    // declared encoding, as a pasted sample is written in (design 59 Q5).
     private String seedEncoding;
     // The charset of what seedText last chose
     private String chosenEncoding;
@@ -509,7 +510,9 @@ public class SampleController extends Controller {
         if (trace == null) {
             return;
         }
-        if (!trace.isCompiled()) {
+        // A sample that could not be read, as a file no longer held, is no fault of the read, and
+        // says so whether or not the project compiled (design 59 E8)
+        if (!trace.isSampleRead() || !trace.isCompiled()) {
             final StringBuilder why = new StringBuilder();
             for (final ShapeshifterMessage message : trace.getMessages()) {
                 why.append(why.length() == 0
@@ -517,7 +520,6 @@ public class SampleController extends Controller {
                         : "; ").append(message.getText());
             }
             onStopped.accept(null);
-            // A sample that could not be read, as a file no longer held, is no fault of the read
             view.showNothing((!trace.isSampleRead()
                     ? ""
                     : readTrial != null

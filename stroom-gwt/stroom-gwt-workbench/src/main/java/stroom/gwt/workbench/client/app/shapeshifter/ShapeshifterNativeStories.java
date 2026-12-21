@@ -595,9 +595,10 @@ public final class ShapeshifterNativeStories {
                             RequestMatcher.post(FORGET_PATH).withJsonBodyContaining("{\"key\": \"res-1\"}")
                                     .toSpyMatcher()));
                 })
-                // A file the server no longer holds is said as the sample's fault, not the reader's
+                // A file the server no longer holds is said as the sample's fault, not the reader's,
+                // and as nothing read, though the project compiled (design 59 E8)
                 .story("AFileNoLongerHeldIsSaid", context -> renderFileTrial(context, """
-                        {"compiled": false, "sampleRead": false, "input": "", "frames": [], "groups": [],
+                        {"compiled": true, "sampleRead": false, "input": "", "frames": [], "groups": [],
                          "attempts": [], "messages": [{"severity": "FATAL", "frameId": -1, "text":
                          "The sample could not be read: the file chosen is no longer held: choose it again"}]}""",
                         UploadReply.success("res-1", PARQUET_FILE)))
@@ -606,6 +607,7 @@ public final class ShapeshifterNativeStories {
                     play.upload(play.querySelector(StroomDom.FILE_INPUT), PARQUET_FILE, PAYLOAD, "");
                     play.waitFor(() -> play.expect(play.getByText(TextMatch.regex(
                             "^The sample could not be read: the file chosen is no longer held"))).toBeVisible());
+                    play.expect(play.queryByText(TextMatch.regex("^No records$"))).toBeNull();
                 })
                 // An empty file, uploaded and run over, is said to be empty, not missing
                 .story("AnEmptyFileIsSaid", context -> renderFileTrial(context, """

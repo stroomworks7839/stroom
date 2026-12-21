@@ -22,6 +22,7 @@ import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -135,6 +136,30 @@ class TestShapeshifterEditorService {
         assertThat(broken.getExplain()).isNull();
     }
 
+    /// A regex is valid or not under its template's encoding: a letter class is refused under
+    /// RAW, which the editor called valid from a UTF-8 look (design 59 E7).
+    @Test
+    void patternInfoLooksUnderTheTemplatesEncoding() {
+        assertThat(service.patternInfo(new ShapeshifterPatternRequest("\\p{L}+", false, false, null, null))
+                .isValid()).isTrue();
+        final ShapeshifterPatternInfo raw = service.patternInfo(
+                new ShapeshifterPatternRequest("\\p{L}+", false, false, null, "raw"));
+        assertThat(raw.isValid()).isFalse();
+        assertThat(raw.getError()).isNotBlank();
+        // auto, the transcode family and a name the engine does not know look as UTF-8 does
+        assertThat(service.patternInfo(new ShapeshifterPatternRequest("\\p{L}+", false, false, null, "auto"))
+                .isValid()).isTrue();
+        assertThat(service.patternInfo(new ShapeshifterPatternRequest("\\p{L}+", false, false, null, "utf-16le"))
+                .isValid()).isTrue();
+        // A character a table cannot express is refused under it
+        assertThat(service.patternInfo(new ShapeshifterPatternRequest("中", false, false, null, null))
+                .isValid()).isTrue();
+        assertThat(service.patternInfo(new ShapeshifterPatternRequest("中", false, false, null, "windows-1252"))
+                .isValid()).isFalse();
+        assertThat(service.patternInfo(new ShapeshifterPatternRequest("\\p{L}+", false, false, null, "nonsense"))
+                .isValid()).isTrue();
+    }
+
     @Test
     void explodeAndPrintAreEachOthersInverse() {
         final String regex = "^(?<level>ERROR|WARN) +(?<msg>.*)$";
@@ -236,6 +261,19 @@ class TestShapeshifterEditorService {
     }
 
     @Test
+    void attemptsPastTheCapAreSaid() {
+        // Design 59 E15: attempts past the cap were dropped, and nothing said so
+        final String sample = "ab\n".repeat(TraceRecorder.ATTEMPT_CAP + 1);
+
+        final ShapeshifterTrace trace = service.preview(new ShapeshifterPreviewRequest(PROJECT, sample));
+
+        assertThat(trace.getAttempts()).hasSize(TraceRecorder.ATTEMPT_CAP);
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).containsExactly(
+                "The trace keeps " + TraceRecorder.ATTEMPT_CAP + " attempts, and the run made "
+                + trace.getAttemptsSeen() + "; the timings count them all");
+    }
+
+    @Test
     void previewRunsTheSampleAndReturnsTheTrace() {
         final ShapeshifterTrace trace = service.preview(new ShapeshifterPreviewRequest(PROJECT, "ab\ncd\n"));
         assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
@@ -250,7 +288,9 @@ class TestShapeshifterEditorService {
         assertThat(trace.getCaptures()).extracting(ShapeshifterTrace.Capture::getName).containsOnly("who");
         assertThat(trace.getCaptures()).extracting(ShapeshifterTrace.Capture::getValue).containsExactly("ab", "cd");
         assertThat(trace.getCaptures()).extracting(ShapeshifterTrace.Capture::getType).containsOnly("string");
-        assertThat(trace.getOutputs()).extracting(ShapeshifterTrace.OutputSpan::getUnit).containsOnly("BYTES");
+        // Converted to characters, and labelled so (design 59 E15)
+        assertThat(trace.getOutputs()).extracting(ShapeshifterTrace.OutputSpan::getUnit)
+                .containsOnly(ShapeshifterTrace.CHARS);
         assertThat(trace.getOutputs()).allMatch(o -> o.getLength() > 0);
         // Every run profiles: the row template was tried twice and matched twice.
         assertThat(trace.getTimings()).extracting(ShapeshifterTrace.Timing::getMatched).contains(2L);
@@ -353,6 +393,25 @@ class TestShapeshifterEditorService {
 
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).containsExactly(
                 "The sample could not be read: the file chosen is no longer held: choose it again");
+        // The project compiled, and its notes are said: the sample's failing says nothing of it
+        // (design 59 E8)
+        assertThat(trace.isSampleRead()).isFalse();
+        assertThat(trace.isCompiled()).isTrue();
+        assertThat(trace.getNotes()).isNotNull();
+    }
+
+    @Test
+    void aSampleThatCannotBeReadKeepsWhatTheCompileSaid() {
+        // Design 59 E8: the compile's refusal was dropped, and the editor said only the sample's
+        final ShapeshifterEditorService withUploads = withUploads(mock(ResourceStore.class));
+
+        final ShapeshifterTrace trace = withUploads.preview(new ShapeshifterPreviewRequest(
+                "{\"name\": \"x\"}", new ResourceKey("k-gone", "orders.parquet")));
+
+        assertThat(trace.isSampleRead()).isFalse();
+        assertThat(trace.isCompiled()).isFalse();
+        assertThat(trace.getMessages()).hasSizeGreaterThan(1);
+        assertThat(trace.getMessages().get(0).getText()).startsWith("The sample could not be read");
     }
 
     @Test
@@ -626,6 +685,65 @@ class TestShapeshifterEditorService {
     }
 
     private static final String PROJECT_UTF8 = PROJECT.replace("[a-z]+", "[^\\\\n]+");
+
+    // The same, its source declared windows-1252
+    private static final String PROJECT_1252 = PROJECT_UTF8.replace("\"version\": 5,",
+            "\"version\": 5, \"source\": {\"encoding\": \"windows-1252\"},");
+
+    @Test
+    void aPastedSampleIsWrittenAsTheProjectDeclares() {
+        // Design 59 Q5: pasted text was written as UTF-8 whatever the project declared, so a
+        // windows-1252 project read "é" as the two characters of its UTF-8 bytes
+        final ShapeshifterTrace trace = service.preview(new ShapeshifterPreviewRequest(PROJECT_1252, "é\ncd\n"));
+
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getMessages()).isEmpty();
+        assertThat(trace.getInput()).isEqualTo("é\ncd\n");
+        assertThat(trace.getCaptures()).extracting(ShapeshifterTrace.Capture::getValue).containsExactly("é", "cd");
+        assertThat(trace.getInputEncoding()).isEqualTo("windows-1252");
+    }
+
+    @Test
+    void aPastedSampleInAUtf16ProjectIsMarkedWhereItsMatchesAre() {
+        // Design 59 Q5: pasted text is now tried as UTF-16 bytes, which the engine transcodes to
+        // UTF-8 before it matches, so its offsets are into the transcoded text
+        final String project = PROJECT_UTF8.replace("\"version\": 5,",
+                "\"version\": 5, \"source\": {\"encoding\": \"utf-16le\"},");
+
+        final ShapeshifterTrace trace = service.preview(new ShapeshifterPreviewRequest(project, "é\ncd\n"));
+
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getInput()).isEqualTo("é\ncd\n");
+        assertThat(trace.getCaptures()).extracting(ShapeshifterTrace.Capture::getValue).containsExactly("é", "cd");
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getInputOffset,
+                ShapeshifterTrace.Frame::getInputLength).containsExactly(tuple(0L, 2), tuple(2L, 3));
+        // Named as it came in, so text sent back from it is written as these bytes
+        assertThat(trace.getInputEncoding()).isEqualTo("UTF-16LE");
+    }
+
+    @Test
+    void aPastedSampleInAMultiByteProjectIsShownAsItIs() {
+        // Shown as the project's encoding where the preview could not count it, a CJK source was
+        // a byte to a character
+        final String project = PROJECT_UTF8.replace("\"version\": 5,",
+                "\"version\": 5, \"source\": {\"encoding\": \"shift_jis\"},");
+
+        final ShapeshifterTrace trace = service.preview(new ShapeshifterPreviewRequest(project, "日本\ncd\n"));
+
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getInput()).isEqualTo("日本\ncd\n");
+        assertThat(trace.getCaptures()).extracting(ShapeshifterTrace.Capture::getValue).containsExactly("日本", "cd");
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getInputOffset,
+                ShapeshifterTrace.Frame::getInputLength).containsExactly(tuple(0L, 3), tuple(3L, 3));
+    }
+
+    @Test
+    void aPastedSampleTheProjectsEncodingCannotWriteIsSaidAndTriedAsUtf8() {
+        final ShapeshifterTrace trace = service.preview(new ShapeshifterPreviewRequest(PROJECT_1252, "中\n"));
+
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
+                .startsWith("The sample cannot be written in windows-1252, so it is tried as UTF-8");
+    }
 
     // A service whose sample files are held by the store given
     private static ShapeshifterEditorService withUploads(final ResourceStore uploads) {

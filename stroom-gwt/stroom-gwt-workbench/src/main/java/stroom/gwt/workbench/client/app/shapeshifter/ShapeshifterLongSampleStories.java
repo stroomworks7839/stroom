@@ -360,7 +360,7 @@ public final class ShapeshifterLongSampleStories {
             if (!keeping) {
                 return;
             }
-            spans.add("{" + of + ", \"offset\": " + from + ", \"length\": " + (to - from) + ", \"unit\": \"BYTES\"}");
+            spans.add("{" + of + ", \"offset\": " + from + ", \"length\": " + (to - from) + ", \"unit\": \"CHARS\"}");
         }
 
         private void capture(final int frame, final String name, final String value, final int at) {

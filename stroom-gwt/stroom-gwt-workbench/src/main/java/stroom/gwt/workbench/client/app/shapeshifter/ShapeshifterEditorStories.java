@@ -206,26 +206,26 @@ public final class ShapeshifterEditorStories {
         {"templateId": "00000000-0000-0000-0000-000000000003", "attempts": 1, "matched": 1, "nanos": 0}
       ],
       "outputs": [
-        {"frameId": 1, "offset": 0, "length": 83, "unit": "BYTES"},
-        {"frameId": 2, "offset": 10, "length": 31, "unit": "BYTES"},
-        {"frameId": 3, "offset": 41, "length": 0, "unit": "BYTES"},
-        {"frameId": 4, "offset": 41, "length": 31, "unit": "BYTES"}
+        {"frameId": 1, "offset": 0, "length": 83, "unit": "CHARS"},
+        {"frameId": 2, "offset": 10, "length": 31, "unit": "CHARS"},
+        {"frameId": 3, "offset": 41, "length": 0, "unit": "CHARS"},
+        {"frameId": 4, "offset": 41, "length": 31, "unit": "CHARS"}
       ],
       "instructions": [
-        {"frameId": 1, "index": 0, "offset": 0, "length": 10, "unit": "BYTES"},
-        {"frameId": 1, "index": 1, "offset": 10, "length": 62, "unit": "BYTES"},
-        {"frameId": 1, "index": 2, "offset": 72, "length": 11, "unit": "BYTES"},
-        {"frameId": 2, "index": 0, "offset": 10, "length": 12, "unit": "BYTES"},
-        {"frameId": 2, "index": 1, "offset": 22, "length": 4, "unit": "BYTES"},
-        {"frameId": 2, "index": 2, "offset": 26, "length": 2, "unit": "BYTES"},
-        {"frameId": 2, "index": 3, "offset": 28, "length": 5, "unit": "BYTES"},
-        {"frameId": 2, "index": 4, "offset": 33, "length": 8, "unit": "BYTES"},
-        {"frameId": 3, "index": 0, "offset": 41, "length": 0, "unit": "BYTES"},
-        {"frameId": 4, "index": 0, "offset": 41, "length": 12, "unit": "BYTES"},
-        {"frameId": 4, "index": 1, "offset": 53, "length": 5, "unit": "BYTES"},
-        {"frameId": 4, "index": 2, "offset": 58, "length": 2, "unit": "BYTES"},
-        {"frameId": 4, "index": 3, "offset": 60, "length": 4, "unit": "BYTES"},
-        {"frameId": 4, "index": 4, "offset": 64, "length": 8, "unit": "BYTES"}
+        {"frameId": 1, "index": 0, "offset": 0, "length": 10, "unit": "CHARS"},
+        {"frameId": 1, "index": 1, "offset": 10, "length": 62, "unit": "CHARS"},
+        {"frameId": 1, "index": 2, "offset": 72, "length": 11, "unit": "CHARS"},
+        {"frameId": 2, "index": 0, "offset": 10, "length": 12, "unit": "CHARS"},
+        {"frameId": 2, "index": 1, "offset": 22, "length": 4, "unit": "CHARS"},
+        {"frameId": 2, "index": 2, "offset": 26, "length": 2, "unit": "CHARS"},
+        {"frameId": 2, "index": 3, "offset": 28, "length": 5, "unit": "CHARS"},
+        {"frameId": 2, "index": 4, "offset": 33, "length": 8, "unit": "CHARS"},
+        {"frameId": 3, "index": 0, "offset": 41, "length": 0, "unit": "CHARS"},
+        {"frameId": 4, "index": 0, "offset": 41, "length": 12, "unit": "CHARS"},
+        {"frameId": 4, "index": 1, "offset": 53, "length": 5, "unit": "CHARS"},
+        {"frameId": 4, "index": 2, "offset": 58, "length": 2, "unit": "CHARS"},
+        {"frameId": 4, "index": 3, "offset": 60, "length": 4, "unit": "CHARS"},
+        {"frameId": 4, "index": 4, "offset": 64, "length": 8, "unit": "CHARS"}
       ],
       "messages": [
         {"severity": "warning", "text": "unrecognised line: # a comment the grammar never claimed",

@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.IntConsumer;
 
 /// The regex form (design 18 §5.6): the pattern, committed live on a debounce, rendered twice —
@@ -308,8 +309,10 @@ public class RegexController
     }
 
     private void inspect(final MatchExpression.Regex regex) {
+        // Under the encoding the template matches in, which decides what is valid (design 59 E7)
         final ShapeshifterPatternRequest request = new ShapeshifterPatternRequest(regex.pattern(),
-                regex.flags().caseInsensitive(), regex.flags().dotAll());
+                regex.flags().caseInsensitive(), regex.flags().dotAll(), null,
+                Templates.matchEncoding(host.getProject(), host.template(templateId)));
         if (same(request, inspected)) {
             return;
         }
@@ -341,7 +344,8 @@ public class RegexController
         return b != null
                && a.getPattern().equals(b.getPattern())
                && a.isCaseInsensitive() == b.isCaseInsensitive()
-               && a.isDotAll() == b.isDotAll();
+               && a.isDotAll() == b.isDotAll()
+               && Objects.equals(a.getEncoding(), b.getEncoding());
     }
 
     private void show() {

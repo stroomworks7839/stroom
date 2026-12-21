@@ -1128,13 +1128,11 @@ public class ShapeshifterDesignController
                     lastMessages = result.getMessages();
                     messages.setMessages(sourceError, lastMessages);
                     // The run's compile says what the parts cost, as a validation does; the strip
-                    // is drawn again below. A sample that could not be read was not run, and says
-                    // nothing of the project, so what was said of it stands
-                    if (result.isSampleRead()) {
-                        notes = result.getNotes() == null
-                                ? List.of()
-                                : result.getNotes();
-                    }
+                    // is drawn again below. A sample that could not be read was not run, but the
+                    // project was compiled all the same and says so (design 59 E8)
+                    notes = result.getNotes() == null
+                            ? List.of()
+                            : result.getNotes();
                     if (!trace.has(cursor)) {
                         cursor = TraceModel.ROOT;
                         trace.setCursor(cursor);

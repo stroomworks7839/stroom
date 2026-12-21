@@ -20,7 +20,6 @@ import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,6 +36,8 @@ import java.util.Map;
 /// the encoding its project declares where its characters can be counted, and input or output
 /// that is no text — a binary record (design 46 §6.5) — a byte to a character, so that every
 /// byte the engine counted is one the client can point at, and so is every slice of the input.
+/// Content a frame reported of its own is shown as output is, and says the charset it is shown in
+/// (design 59 E14).
 final class TraceChars {
 
     private final TraceRecorder recorder;
@@ -112,24 +113,28 @@ final class TraceChars {
         if (frameId == Instrument.ROOT_FRAME) {
             return inputChars;
         }
-        return contentChars.computeIfAbsent(frameId, id -> (ofTheInput(id)
-                ? inputShown
-                : ShownText.UTF_8).index(bytesOf(id)));
+        return contentChars.computeIfAbsent(frameId, id -> shownOf(id).index(bytesOf(id)));
     }
 
-    // Whether a frame's content is a slice of the input, through slices of slices: such content
-    // is shown as the input is. Content a frame reported of its own — decoded, say — is UTF-8.
-    private boolean ofTheInput(final long frameId) {
+    // How a frame's content is shown: as the content it is a slice of is, through slices of
+    // slices, up to the input or to content a frame reported of its own - decoded, say - which
+    // is shown as output is, UTF-8 where it is UTF-8 and a byte to a character where it is not.
+    // Its text and every offset into it are counted alike (design 59 E14): the text was decoded
+    // as UTF-8 whatever it was, and offsets drifted past the first byte that was not
+    private ShownText shownOf(final long frameId) {
         long id = frameId;
         while (id != Instrument.ROOT_FRAME) {
             final TraceRecorder.Frame frame = framesById.get(id);
-            if (frame == null || recorder.contents().get(id) != null
-                || frame.contentOffset() == Instrument.NOT_A_SLICE) {
-                return false;
+            final byte[] own = recorder.contents().get(id);
+            if (own != null) {
+                return ShownText.output(own);
+            }
+            if (frame == null || frame.contentOffset() == Instrument.NOT_A_SLICE) {
+                return ShownText.UTF_8;
             }
             id = frame.parentId();
         }
-        return true;
+        return inputShown;
     }
 
     List<ShapeshifterTrace.Frame> frames() {
@@ -152,7 +157,9 @@ final class TraceChars {
                     ? at(inputChars, f.inputOffset() + f.inputLength()) - at(inputChars, f.inputOffset())
                     : 0, contentOffset, contentLength, own == null
                     ? null
-                    : new String(own, StandardCharsets.UTF_8)));
+                    : ShownText.output(own).text(own), own == null
+                    ? null
+                    : ShownText.output(own).charset().name()));
         }
         return out;
     }
@@ -206,7 +213,7 @@ final class TraceChars {
             if (o.unit() == stroom.shapeshifter.engine.output.OutputSink.Unit.BYTES) {
                 final int from = at(outputChars, o.offset());
                 out.add(new ShapeshifterTrace.OutputSpan(o.frameId(), from,
-                        at(outputChars, o.offset() + o.length()) - from, o.unit().name()));
+                        at(outputChars, o.offset() + o.length()) - from, ShapeshifterTrace.CHARS));
             } else {
                 out.add(new ShapeshifterTrace.OutputSpan(o.frameId(), o.offset(), o.length(), o.unit().name()));
             }
@@ -220,7 +227,7 @@ final class TraceChars {
             if (i.unit() == stroom.shapeshifter.engine.output.OutputSink.Unit.BYTES) {
                 final int from = at(outputChars, i.offset());
                 out.add(new ShapeshifterTrace.Instruction(i.frameId(), i.index(), from,
-                        at(outputChars, i.offset() + i.length()) - from, i.unit().name()));
+                        at(outputChars, i.offset() + i.length()) - from, ShapeshifterTrace.CHARS));
             } else {
                 out.add(new ShapeshifterTrace.Instruction(i.frameId(), i.index(), i.offset(), i.length(),
                         i.unit().name()));

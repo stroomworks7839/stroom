@@ -90,10 +90,12 @@ public final class ShapeshifterNotesStories {
              "groups": [], "outputs": [], "attempts": [], "attemptsSeen": 0, "timings": [], "instructions": [],
              "messages": [], "runNanos": 0, "notes": [NOTES]}""";
 
-    // A run whose sample could not be read, which says nothing of the project
+    // A run whose sample could not be read, which still says what the compile did (design 59 E8):
+    // the project left with one dispatch, its events no longer read twice
     private static final String UNREAD = """
-            {"compiled": false, "sampleRead": false, "input": "", "frames": [], "groups": [], "attempts": [],
-             "messages": [{"severity": "FATAL", "frameId": -1, "text": "The sample could not be read: gone"}]}""";
+            {"compiled": true, "sampleRead": false, "input": "", "frames": [], "groups": [], "attempts": [],
+             "messages": [{"severity": "FATAL", "frameId": -1, "text": "The sample could not be read: gone"}],
+             "notes": [NOTES]}""".replace("NOTES", DECODED_WHOLE + ", " + BUILT_WHOLE + ", " + KEPT);
 
     private static final String BOTH = "read twice · decoded whole";
 
@@ -149,9 +151,10 @@ public final class ShapeshifterNotesStories {
                     play.waitFor(() -> play.expect(cost(play)).toHaveTextContent("decoded whole"));
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // A run whose sample could not be read says nothing of the project, so what the
-                // last run said of it stands
-                .story("ANoteStaysWhenTheSampleCannotBeRead", context -> render(context, false, true, true))
+                // A run whose sample could not be read still compiled the project, and what it
+                // says of it is said (design 59 E8): one dispatch is left, so no longer read twice
+                .story("ANoteFollowsTheCompileWhenTheSampleCannotBeRead",
+                        context -> render(context, false, true, true))
                 .withPlay(play -> {
                     expectReadSays(play, BOTH);
                     play.click(play.getAllByText("apply-templates", ShapeshifterEditorStories.CARD_KIND).nth(1)
@@ -162,7 +165,8 @@ public final class ShapeshifterNotesStories {
                     // The run's message is in the grid, whether or not its pane is open
                     play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
                             "The sample could not be read: gone"))).toBeInTheDocument());
-                    play.expect(cost(play)).toHaveTextContent(BOTH);
+                    play.waitFor(() -> play.expect(cost(play)).toHaveTextContent("decoded whole"));
+                    play.expect(cost(play)).not().toHaveTextContent(TextMatch.containing("read twice"));
                     // The crumb says so as well, and aloud: a polite status a screen reader
                     // speaks once, whole (design 18 §5.9)
                     final Query state = play.querySelector(".breadcrumb__state");

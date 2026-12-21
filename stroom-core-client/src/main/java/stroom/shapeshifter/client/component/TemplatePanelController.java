@@ -386,7 +386,9 @@ public class TemplatePanelController extends Controller {
         // (design 18 §5.7, design 44 §5a, §5m).
         rows.add(TemplateRowData.section(SampleSource.rowId(), "Data", host.getSampleSource() == null
                 ? "none"
-                : host.getSampleSource().getLabel()));
+                : host.getSampleSource().labelUnder(project == null || project.source() == null
+                        ? null
+                        : project.source().encoding())));
         rows.add(TemplateRowData.section(null, "Templates", project == null
                 ? null
                 : howMany(project.templates().size(), "template")));

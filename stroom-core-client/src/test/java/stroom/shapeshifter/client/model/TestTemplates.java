@@ -541,4 +541,26 @@ class TestTemplates {
         assertThatThrownBy(() -> Templates.readExperiment(null, READ, into("people")))
                 .isInstanceOf(NullPointerException.class).hasMessage("A reader is tried in a project");
     }
+
+    /// A regex is looked at under its template's encoding, else the project's (design 59 E7).
+    @Test
+    void aRegexIsLookedAtUnderItsTemplatesEncodingElseTheProjects() {
+        final Template own = encoded("own", "raw");
+        final Template auto = encoded("auto", "auto");
+        final Template none = encoded("none", null);
+        final Project project = new Project("p", 5,
+                new Project.SourceConfig(20_000, false, "windows-1252", Dispatch.STRICT, false, 100_000),
+                List.of(own, auto, none), null);
+
+        assertThat(Templates.matchEncoding(project, own)).isEqualTo("raw");
+        assertThat(Templates.matchEncoding(project, auto)).isEqualTo("windows-1252");
+        assertThat(Templates.matchEncoding(project, none)).isEqualTo("windows-1252");
+        // A project with no source settings has the default's, auto, which is looked at as UTF-8
+        assertThat(Templates.matchEncoding(new Project("p", 5, null, List.of(none), null), none)).isEqualTo("auto");
+    }
+
+    private static Template encoded(final String name, final String encoding) {
+        return new Template(ProjectText.newId(), name, null, false, null, null, new MatchExpression.Regex("a", null, 0),
+                null, null, null, List.of(), encoding, false);
+    }
 }

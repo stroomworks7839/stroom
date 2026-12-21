@@ -29,10 +29,14 @@ import java.util.List;
 /// in the document mount and the stepping mount.
 ///
 /// Every offset and length is in **characters** of the text it is an offset into - the
-/// input, a frame's content, the output - converted on the server from the engine's bytes; an
-/// output span in `EVENTS` counts event ordinals, as its unit says.
+/// input, a frame's content, the output - converted on the server from the engine's bytes, and
+/// an output span's unit says so, [#CHARS]; one in `EVENTS` counts event ordinals.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterTrace {
+
+    /// The unit of an output span or instruction converted to characters of the output (design 59
+    /// E15): the engine counted bytes, and the wire never does.
+    public static final String CHARS = "CHARS";
 
     /// The content offset of a frame that is not a slice of its parent's; its bytes are in `content`.
     public static final int NOT_A_SLICE = -1;
@@ -268,7 +272,8 @@ public class ShapeshifterTrace {
 
     /// The charset the input is shown in (design 46 §6.5): the project's declared encoding, UTF-8,
     /// or ISO-8859-1 for a binary input shown a byte to a character. Text taken from the input and
-    /// sent back as a sample is encoded in it, to be the bytes it was shown from. Null is UTF-8.
+    /// sent back as a sample is encoded in it, to be the bytes it was shown from. Null is UTF-8,
+    /// and the client sends it so, as a sample with no encoding is written as the project declares.
     public String getInputEncoding() {
         return inputEncoding;
     }
@@ -314,6 +319,25 @@ public class ShapeshifterTrace {
         /// The content itself, only when it is not a slice of the parent's.
         @JsonProperty
         private final String content;
+        /// The charset the content is shown in, only when it is the frame's own (design 59 E14).
+        @JsonProperty
+        private final String contentEncoding;
+
+        /// A frame whose content, where it is its own, is shown as UTF-8.
+        public Frame(final long id,
+                     final long parentId,
+                     final String templateId,
+                     final String templateName,
+                     final int matchIndex,
+                     final int depth,
+                     final long inputOffset,
+                     final int inputLength,
+                     final int contentOffset,
+                     final int contentLength,
+                     final String content) {
+            this(id, parentId, templateId, templateName, matchIndex, depth, inputOffset, inputLength,
+                    contentOffset, contentLength, content, null);
+        }
 
         @JsonCreator
         public Frame(@JsonProperty("id") final long id,
@@ -326,7 +350,8 @@ public class ShapeshifterTrace {
                      @JsonProperty("inputLength") final int inputLength,
                      @JsonProperty("contentOffset") final int contentOffset,
                      @JsonProperty("contentLength") final int contentLength,
-                     @JsonProperty("content") final String content) {
+                     @JsonProperty("content") final String content,
+                     @JsonProperty("contentEncoding") final String contentEncoding) {
             this.id = id;
             this.parentId = parentId;
             this.templateId = templateId;
@@ -338,6 +363,7 @@ public class ShapeshifterTrace {
             this.contentOffset = contentOffset;
             this.contentLength = contentLength;
             this.content = content;
+            this.contentEncoding = contentEncoding;
         }
 
         public long getId() {
@@ -382,6 +408,14 @@ public class ShapeshifterTrace {
 
         public String getContent() {
             return content;
+        }
+
+        /// @return The charset the frame's own content is shown in: UTF-8 where it is UTF-8, and
+        ///         ISO-8859-1, a byte to a character, where it is not; null where the content is a
+        ///         slice, or where the server did not say, which is UTF-8. Text taken from it and sent
+        ///         back as a sample is encoded in it, to be the bytes it was shown from.
+        public String getContentEncoding() {
+            return contentEncoding;
         }
     }
 
@@ -557,7 +591,7 @@ public class ShapeshifterTrace {
         }
     }
 
-    /// What a frame wrote: offset and length in the sink's currency, bytes or events.
+    /// What a frame wrote: offset and length in characters of the output, or in events.
     @JsonInclude(Include.NON_NULL)
     public static class OutputSpan {
 
@@ -599,7 +633,7 @@ public class ShapeshifterTrace {
     }
 
     /// What one top-level instruction of a frame's body wrote: the instruction by its index in
-    /// the template's body, and its output in the sink's currency (design 18 §5.5).
+    /// the template's body, and its output in characters of the output, or in events (design 18 §5.5).
     @JsonInclude(Include.NON_NULL)
     public static class Instruction {
 

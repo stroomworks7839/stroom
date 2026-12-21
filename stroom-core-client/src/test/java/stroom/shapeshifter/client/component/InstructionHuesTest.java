@@ -112,13 +112,13 @@ class InstructionHuesTest {
                 frame(2, 1, PAIR, "pair"),
                 frame(3, 2, JUNK, "inner"));
         final List<OutputSpan> outputs = Arrays.asList(
-                output(1, 0, 10, "BYTES"),
+                output(1, 0, 10, "CHARS"),
                 output(2, 0, 10, "EVENTS"),
-                output(3, 0, 10, "BYTES"));
+                output(3, 0, 10, "CHARS"));
         final List<Instruction> instructions = Arrays.asList(
-                instruction(1, 0, 0, 10, "BYTES"),
+                instruction(1, 0, 0, 10, "CHARS"),
                 instruction(2, 0, 0, 10, "EVENTS"),
-                instruction(3, 0, 0, 10, "BYTES"));
+                instruction(3, 0, 0, 10, "CHARS"));
 
         // The event-counted frame ends the descent, because its span cannot be placed in the
         // text and so neither can anything inside it.
@@ -176,28 +176,28 @@ class InstructionHuesTest {
                 // under the second pair, so three writing generations from the source
                 frame(5, 4, SOURCE, "nested"));
         final List<OutputSpan> outputs = Arrays.asList(
-                output(1, 0, 83, "BYTES"),
-                output(2, 10, 31, "BYTES"),
-                output(3, 41, 0, "BYTES"),
-                output(4, 41, 31, "BYTES"),
-                output(5, 60, 4, "BYTES"));
+                output(1, 0, 83, "CHARS"),
+                output(2, 10, 31, "CHARS"),
+                output(3, 41, 0, "CHARS"),
+                output(4, 41, 31, "CHARS"),
+                output(5, 60, 4, "CHARS"));
         final List<Instruction> instructions = Arrays.asList(
-                instruction(1, 0, 0, 10, "BYTES"),
-                instruction(1, 1, 10, 62, "BYTES"),
-                instruction(1, 2, 72, 11, "BYTES"),
-                instruction(2, 0, 10, 12, "BYTES"),
-                instruction(2, 1, 22, 4, "BYTES"),
-                instruction(2, 2, 26, 2, "BYTES"),
-                instruction(2, 3, 28, 5, "BYTES"),
-                instruction(2, 4, 33, 8, "BYTES"),
+                instruction(1, 0, 0, 10, "CHARS"),
+                instruction(1, 1, 10, 62, "CHARS"),
+                instruction(1, 2, 72, 11, "CHARS"),
+                instruction(2, 0, 10, 12, "CHARS"),
+                instruction(2, 1, 22, 4, "CHARS"),
+                instruction(2, 2, 26, 2, "CHARS"),
+                instruction(2, 3, 28, 5, "CHARS"),
+                instruction(2, 4, 33, 8, "CHARS"),
                 // the card that wrote nothing
-                instruction(3, 0, 41, 0, "BYTES"),
-                instruction(4, 0, 41, 12, "BYTES"),
-                instruction(4, 1, 53, 5, "BYTES"),
-                instruction(4, 2, 58, 2, "BYTES"),
-                instruction(4, 3, 60, 4, "BYTES"),
-                instruction(4, 4, 64, 8, "BYTES"),
-                instruction(5, 0, 60, 4, "BYTES"));
+                instruction(3, 0, 41, 0, "CHARS"),
+                instruction(4, 0, 41, 12, "CHARS"),
+                instruction(4, 1, 53, 5, "CHARS"),
+                instruction(4, 2, 58, 2, "CHARS"),
+                instruction(4, 3, 60, 4, "CHARS"),
+                instruction(4, 4, 64, 8, "CHARS"),
+                instruction(5, 0, 60, 4, "CHARS"));
         return model(frames, outputs, instructions);
     }
 

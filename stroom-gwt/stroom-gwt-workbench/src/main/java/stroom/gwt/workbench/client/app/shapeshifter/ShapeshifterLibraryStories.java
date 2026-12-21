@@ -170,14 +170,14 @@ public final class ShapeshifterLibraryStories {
                 {"templateId": "00000000-0000-0000-0000-000000000001", "attempts": 2, "matched": 2, "nanos": 0}
               ],
               "outputs": [
-                {"frameId": 1, "offset": 0, "length": 227, "unit": "BYTES"},
-                {"frameId": 2, "offset": 0, "length": 116, "unit": "BYTES"},
-                {"frameId": 3, "offset": 116, "length": 111, "unit": "BYTES"}
+                {"frameId": 1, "offset": 0, "length": 227, "unit": "CHARS"},
+                {"frameId": 2, "offset": 0, "length": 116, "unit": "CHARS"},
+                {"frameId": 3, "offset": 116, "length": 111, "unit": "CHARS"}
               ],
               "instructions": [
-                {"frameId": 1, "index": 0, "offset": 0, "length": 227, "unit": "BYTES"},
-                {"frameId": 2, "index": 0, "offset": 0, "length": 116, "unit": "BYTES"},
-                {"frameId": 3, "index": 0, "offset": 116, "length": 111, "unit": "BYTES"}
+                {"frameId": 1, "index": 0, "offset": 0, "length": 227, "unit": "CHARS"},
+                {"frameId": 2, "index": 0, "offset": 0, "length": 116, "unit": "CHARS"},
+                {"frameId": 3, "index": 0, "offset": 116, "length": 111, "unit": "CHARS"}
               ],
               "messages": [],
               "runNanos": 160000

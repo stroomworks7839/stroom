@@ -47,9 +47,9 @@ class TraceModelTest {
                 new Frame(4, 1, "any", "any", 1, 2, 0, 0, ShapeshifterTrace.NOT_A_SLICE, 0, "own"));
         return new TraceModel(new ShapeshifterTrace(true, true, INPUT, "<a/><b/>", frames,
                 List.of(new Capture(3, "n", "22", "integer", 0, 2)), List.of(),
-                List.of(new OutputSpan(1, 0, 4, "BYTES"), new OutputSpan(2, 4, 4, "BYTES")),
+                List.of(new OutputSpan(1, 0, 4, "CHARS"), new OutputSpan(2, 4, 4, "CHARS")),
                 List.of(new Attempt(0, "row", true, 0, 0, 1), new Attempt(2, "field", false, 4, 0, 1)),
-                List.of(new Instruction(2, 0, 4, 4, "BYTES")),
+                List.of(new Instruction(2, 0, 4, 4, "CHARS")),
                 2,
                 List.of(new Timing("row", 3, 2, 10)),
                 List.of(new ShapeshifterMessage("WARNING", "odd", 3), new ShapeshifterMessage("ERROR", "bad", 4),
@@ -80,21 +80,28 @@ class TraceModelTest {
     }
 
     @Test
-    void theInputAndItsSlicesAreShownInTheInputsCharsetAndAFramesOwnInUtf8() {
+    void theInputAndItsSlicesAreShownInTheInputsCharsetAndAFramesOwnInItsOwn() {
         // Design 46 §6.5: what the workbench sends back is encoded as it was shown
         final List<Frame> frames = List.of(
                 new Frame(1, 0, "row", "row", 1, 1, 0, 4, 0, 4, null),
                 new Frame(2, 1, "field", "field", 1, 2, 2, 2, 2, 2, null),
-                new Frame(3, 1, "any", "any", 1, 2, 0, 0, ShapeshifterTrace.NOT_A_SLICE, 0, "own"));
+                new Frame(3, 1, "any", "any", 1, 2, 0, 0, ShapeshifterTrace.NOT_A_SLICE, 0, "own"),
+                new Frame(4, 1, "raw", "raw", 1, 2, 0, 0, ShapeshifterTrace.NOT_A_SLICE, 0, "a\u0080",
+                        "ISO-8859-1"),
+                new Frame(5, 4, "in", "in", 1, 3, 0, 0, 1, 1, null));
         final TraceModel model = new TraceModel(new ShapeshifterTrace(true, true, "abcd", "", frames, List.of(),
                 List.of(), List.of(), List.of(), List.of(), 0, List.of(), List.of(), 0, "ISO-8859-1"));
 
         assertThat(model.encodingOf(TraceModel.ROOT)).isEqualTo("ISO-8859-1");
         assertThat(model.encodingOf(1)).isEqualTo("ISO-8859-1");
         assertThat(model.encodingOf(2)).isEqualTo("ISO-8859-1");
-        assertThat(model.encodingOf(3)).isNull();
+        // Said, never null: a sample sent with none is written as the project declares (design 59
+        // Q5), and own content that is not UTF-8 is shown a byte to a character (design 59 E14)
+        assertThat(model.encodingOf(3)).isEqualTo("UTF-8");
+        assertThat(model.encodingOf(4)).isEqualTo("ISO-8859-1");
+        assertThat(model.encodingOf(5)).isEqualTo("ISO-8859-1");
         // A trace that says nothing is UTF-8
-        assertThat(model().encodingOf(2)).isNull();
+        assertThat(model().encodingOf(2)).isEqualTo("UTF-8");
     }
 
     /// The names a template brought into scope are kept by the frame it opened, the document's

@@ -40,6 +40,8 @@ import java.util.Map;
 public final class TraceModel {
 
     public static final long ROOT = 0;
+    // The charset a frame shown as UTF-8 is named by, sent back with text taken from it
+    private static final String UTF_8 = "UTF-8";
 
     private final ShapeshifterTrace trace;
     private final Map<Long, Frame> byId = new HashMap<>();
@@ -271,26 +273,32 @@ public final class TraceModel {
         return timings.get(templateId);
     }
 
-    /// A frame's content as text; the document's is the input.
     /// The charset a frame's content is shown in (design 46 §6.5): the input's, for the input
-    /// and every slice of it, and UTF-8 for content a frame reported of its own. Text taken from
-    /// a frame and tried again as a sample is encoded in it, to be the bytes it was shown from.
+    /// and every slice of it, and for content a frame reported of its own the one the server
+    /// says it is shown in (design 59 E14). Text taken from a frame and tried again as a sample is
+    /// encoded in it, to be the bytes it was shown from; it is never null, as a sample sent with
+    /// no charset is written as the project declares (design 59 Q5).
     ///
     /// @param id The frame.
-    /// @return The charset's name, or null for UTF-8.
+    /// @return The charset's name.
     public String encodingOf(final long id) {
         long at = id;
         while (at != ROOT) {
             final Frame frame = byId.get(at);
             if (frame == null || frame.getContent() != null
                 || frame.getContentOffset() == ShapeshifterTrace.NOT_A_SLICE) {
-                return null;
+                return frame == null || frame.getContentEncoding() == null
+                        ? UTF_8
+                        : frame.getContentEncoding();
             }
             at = frame.getParentId();
         }
-        return trace.getInputEncoding();
+        return trace.getInputEncoding() == null
+                ? UTF_8
+                : trace.getInputEncoding();
     }
 
+    /// A frame's content as text; the document's is the input.
     public String content(final long id) {
         if (id == ROOT) {
             return trace.getInput() == null

@@ -56,7 +56,8 @@ public class ShapeshifterPreviewRequest {
     /// @param project The project, as JSON.
     /// @param sample The text, or null for the record.
     /// @param sourceLocation The record the sample is read from, or null for the text.
-    /// @param sampleEncoding The charset the text is encoded in, or null for UTF-8.
+    /// @param sampleEncoding The charset the text is encoded in, or null for the one the project
+    ///                       declares its source in (design 59 Q5).
     public ShapeshifterPreviewRequest(final String project,
                                       final String sample,
                                       final SourceLocation sourceLocation,
@@ -93,8 +94,9 @@ public class ShapeshifterPreviewRequest {
         return sample;
     }
 
-    /// The charset the sample text is to be encoded in, or null for UTF-8: a trace's input encoding
-    /// where the text was taken from a trace, so it is the bytes it was shown from.
+    /// The charset the sample text is to be encoded in: a trace's input encoding where the text was
+    /// taken from a trace, so it is the bytes it was shown from; null for the one the project
+    /// declares its source in (design 59 Q5), UTF-8 where it declares none that can write it.
     public String getSampleEncoding() {
         return sampleEncoding;
     }

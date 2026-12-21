@@ -58,6 +58,24 @@ public final class Templates {
     private Templates() {
     }
 
+    /// The encoding label a template's regex is looked at under (design 59 E7): its own where it
+    /// declares one, else the project's; `auto` and none are looked at as UTF-8. One a template inherits from
+    /// the template that dispatches into it is not followed; the compile settles that, and says
+    /// what it refuses.
+    ///
+    /// @param project  the project
+    /// @param template the template
+    /// @return the label, or null
+    public static String matchEncoding(final Project project, final Template template) {
+        if (template != null && template.encoding() != null && !template.encoding().trim().isEmpty()
+            && !"auto".equalsIgnoreCase(template.encoding().trim())) {
+            return template.encoding().trim();
+        }
+        return project == null || project.source() == null
+                ? null
+                : project.source().encoding();
+    }
+
     public static String colour(final int index) {
         return PALETTE[Math.floorMod(index, PALETTE.length)];
     }

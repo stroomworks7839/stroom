@@ -111,18 +111,18 @@ public final class ShapeshifterClassifyStories {
               "groups": [], "attempts": [],
               "attemptsSeen": 3, "timings": [],
               "outputs": [
-                {"frameId": 1, "offset": 0, "length": 39, "unit": "BYTES"},
-                {"frameId": 2, "offset": 7, "length": 8, "unit": "BYTES"},
-                {"frameId": 3, "offset": 15, "length": 15, "unit": "BYTES"}
+                {"frameId": 1, "offset": 0, "length": 39, "unit": "CHARS"},
+                {"frameId": 2, "offset": 7, "length": 8, "unit": "CHARS"},
+                {"frameId": 3, "offset": 15, "length": 15, "unit": "CHARS"}
               ],
               "instructions": [
-                {"frameId": 1, "index": 0, "offset": 0, "length": 7, "unit": "BYTES"},
-                {"frameId": 1, "index": 1, "offset": 7, "length": 23, "unit": "BYTES"},
-                {"frameId": 1, "index": 2, "offset": 30, "length": 9, "unit": "BYTES"},
-                {"frameId": 2, "index": 0, "offset": 7, "length": 8, "unit": "BYTES"},
-                {"frameId": 3, "index": 0, "offset": 15, "length": 6, "unit": "BYTES"},
-                {"frameId": 3, "index": 1, "offset": 21, "length": 2, "unit": "BYTES"},
-                {"frameId": 3, "index": 2, "offset": 23, "length": 7, "unit": "BYTES"}
+                {"frameId": 1, "index": 0, "offset": 0, "length": 7, "unit": "CHARS"},
+                {"frameId": 1, "index": 1, "offset": 7, "length": 23, "unit": "CHARS"},
+                {"frameId": 1, "index": 2, "offset": 30, "length": 9, "unit": "CHARS"},
+                {"frameId": 2, "index": 0, "offset": 7, "length": 8, "unit": "CHARS"},
+                {"frameId": 3, "index": 0, "offset": 15, "length": 6, "unit": "CHARS"},
+                {"frameId": 3, "index": 1, "offset": 21, "length": 2, "unit": "CHARS"},
+                {"frameId": 3, "index": 2, "offset": 23, "length": 7, "unit": "CHARS"}
               ],
               "messages": [],
               "runNanos": 150000
