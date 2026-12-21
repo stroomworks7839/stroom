@@ -23,6 +23,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /// One instruction in a template's body.
 ///
@@ -45,6 +47,46 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
         /// The bodies nested directly inside, in written order.
         List<List<OutputNode>> bodies();
+    }
+
+    /// Visit every instruction in a body and in the bodies its holders hold, at any depth, each
+    /// before what it holds, in written order: the walk for a question that needs nothing of the
+    /// instructions around the one it asks of. A walk that does, such as which loop or item an
+    /// instruction is within, is its own.
+    ///
+    /// @param body  the body
+    /// @param visit what is asked of each instruction
+    static void walk(final List<OutputNode> body, final Consumer<OutputNode> visit) {
+        for (final OutputNode node : body) {
+            visit.accept(node);
+            if (node instanceof final Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    walk(inner, visit);
+                }
+            }
+        }
+    }
+
+    /// Whether any instruction in a body, at any depth, passes a test, walked as [#walk] walks
+    /// and stopping at the first that does.
+    ///
+    /// @param body the body
+    /// @param test the test
+    /// @return whether one passes
+    static boolean anyMatch(final List<OutputNode> body, final Predicate<OutputNode> test) {
+        for (final OutputNode node : body) {
+            if (test.test(node)) {
+                return true;
+            }
+            if (node instanceof final Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (anyMatch(inner, test)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /// An instruction that may bind a name instead of, or as well as, writing (D47). The

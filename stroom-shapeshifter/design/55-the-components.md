@@ -2,7 +2,7 @@
 
 Status (design 57, 2026-12-20): partly built; the analysis (§1 to §5, §7) is current, but for
 the cycles §2.3, §2.4 and C2 to C4, C6 and part of C8 describe, which S4 removed (§6.3). Of the plan
-(§6) S1 to S4 are built (S2, S4 and S3 2026-12-21, §6.2 to §6.4), with the step budget
+(§6) S1 to S5 are built (S2, S4, S3 and S5 2026-12-21, §6.2 to §6.5), with the step budget
 of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and the rest is not
 built, Q7's key spelling still to be put to the owner.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
@@ -216,12 +216,14 @@ configuration is refused, before any input is read. Four movements:
 2. *Compile each template.* `MatchCompiler` makes a `CompiledMatch`; `PatternCompiler` lowers
    a pattern tree to the regex library. `BodyCompiler` turns each instruction into a
    `CompiledOp`, with `RefCompiler` and `ConditionCompiler` for the expressions inside. The
-   `Interner` hands out variable slots and records what the template reads of its own match.
-3. *Check across templates.* `TemplateUses` resolves names and lints dispatch;
+   `Interner` hands out variable slots, and its `TemplateScope` records what the template reads
+   of its own match. `TemplateCompiler` is the step repeated for each template.
+3. *Check across templates.* `TemplateUses` collects what each body calls and applies to, and
+   `DispatchChecks` resolves the names and lints and refuses dispatch;
    `ReferenceCheck` walks every body once for undeclared reads, type misuse and scoping;
    `StructureCheck` enforces element and attribute order.
 4. *Link and plan.* Applies and calls were compiled before their targets existed;
-   `BodyCompiler.link` fills them in and builds a `RecordLevel` for each mode of records.
+   `Linker.link` fills them in, and `RecordLevels` builds a `RecordLevel` for each mode of records.
    `RootPlanner` splits the document template at its apply into prologue, loop and tail.
 
 The order of those steps is observable (it decides which error a doubly faulty configuration
@@ -360,7 +362,7 @@ stands apart.
 | C10 | A pattern's leading anchor and first-byte table are derived independently per artefact. | `Nfa.computeStartAnchor` (closures), `Analysis.startAnchor` (HIR, for the tree), `Plan.leadingAnchor` (peeks `op[0]`); `BytePattern.leadingAnchor()` picks by null-pattern and its javadoc concedes the answers differ (`a?\Ab`). First bytes likewise, with the table-building loop written twice. | structural |
 | C11 | Three hand-kept compile paths in `BytePattern`. | `compile`, `compileForcing`, `compileNfa` each assemble the same facts into a 15-argument constructor (five call sites); the pinned paths hard-code UTF-8, so a pinned engine cannot be differentially tested under RAW or a table encoding. | structural |
 | C12 | The hit-end fact has three homes in the engine. | The regex's in its matcher; the splitter's in `Level.splitCutShort` (a `boolean[1]`); a sequence's in `Level.partsHitEnd`. `ranOut` reunites them and is right only if read straight after `match`. Sound, but spread over fields 300 lines from their writers. | local |
-| C13 | Compile-time facts computed or spelt twice. | `readsBytes(Accessor.Kind)` in `RefCompiler` and `ReferenceCheck`; `modeName` in `Projections`, `TemplateUses` and `exec.Body`; `BytesParams.of` and `recordModes` each computed twice per compile; references classified once while emitting and again by `ReferenceCheck`. | local |
+| C13 | Compile-time facts computed or spelt twice. (*closed by S5 but for the twice-classified references, §6.5*) | `readsBytes(Accessor.Kind)` in `RefCompiler` and `ReferenceCheck`; `modeName` in `Projections`, `TemplateUses` and `exec.Body`; `BytesParams.of` and `recordModes` each computed twice per compile; references classified once while emitting and again by `ReferenceCheck`. | local |
 | C14 | `exec` reads behaviour from carried model objects. | `Template.ignoreErrors()`, `matchLimits().minMatch()` in `Level`; `ApplyDirective.mode()`, `ignoreErrors()`, `maxDepth()` in `Body`; `project().source().bufferSize()`, `strictValues()`, `maxSequenceEntries()` in `Run` and `Body`. `CompiledTemplate` hoisted the others for this reason (design 29 §3.1). | local |
 | C15 | Run constants travel as parameters. | `encoding` is passed to `dispatch`, `stream`, `offer` and stored in a mutable field each time, though one value for a run. `placed` is a property of a window carried beside it through four methods and nine ternaries. | local |
 | C15a | *Added by design 58 (K6), and fixed by it 2026-12-20:* `PatternPrint` read a regex leaf's text for a top-level alternation, and was wrong for `\Q(\E\|b`. | The regex library now publishes it from its own parse (`Matchers.isAlternation`); `PatternPrint` asks. | fixed |
@@ -374,7 +376,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 | C16 | The regex start-walk contract is copied five times. | `NodeTree.Machine.search`, `Backtracker.search`, `FancyBacktracker.search`, `PikeVm.search`, `ByteMatcher.searchPlan`: the `lastStart` expression and its seven-line comment are textually identical in four; the gates have opposite polarity in two. `startLimit`/`limitStarts`/`hitEnd` repeated per engine; `STEP_BUDGET` and its message twice; lookbehind walk, thread list, undo stack, `capturesWithin` and the byte-safe predicate (four spellings) each twice or more. Design 54's rules had to be applied to all five loops. | structural for comprehension, local for risk |
 | C17 | Unremarked duplication inside `Level`. | The level bracket three times; the candidate pre-filter in five near-identical 13-line blocks; the attempt post-filter six times; window scaffolding twice; `runBody` ≡ `runRecord` for 24 lines; "this value lies within that content" in `bindCaptures`, `placeIn`, `Body.childBase`. | local |
 | C18 | Duplication inside `Body`. | "What does this apply select" twice; opening a stream and mapping failures to `StreamRefused` twice; held bytes opened as a stream twice; set `put` twice; the live-element count kept by hand at ten sites. `Body.Refusing` ≈ `StreamComparison.Whole`. | local |
-| C19 | About twenty hand-written recursive body walks in `compile`. | `instanceof OutputNode.Holder` recursion in `Reads` (7), `RootPlanner` (3), `BytesParams`, `BodyCompiler`, `ReaderNotes`, `MatchCompiler` (2 each), `TemplateUses`, `StructureCheck`. | local |
+| C19 | About twenty hand-written recursive body walks in `compile`. (*closed by S5 for the stateless walks, §6.5*) | `instanceof OutputNode.Holder` recursion in `Reads` (7), `RootPlanner` (3), `BytesParams`, `BodyCompiler`, `ReaderNotes`, `MatchCompiler` (2 each), `TemplateUses`, `StructureCheck`. | local |
 | C20 | The two structured sinks duplicate their namespace bookkeeping. | `checkNotRebinding` and `declare` textually identical in `XmlByteSink` and `SaxEventSink`; `inScope`, `append`, `current` equal but for comments. | local |
 | C21 | The readers duplicate their shared half. | `JsonReader` and `XmlReader`: the same constructors, pick-unpacking loop, `open` body and `MAX_DEPTH`; `JsonRecords` and `XmlRecords`: the same `endTag`/`closed`. `XmlRecords` takes 13 positional arguments, five of them arrays indexed by pick. | local |
 | C22 | The pipeline launches a run three ways and lists its functions three times. | `ShapeshifterReader.runInto` ≡ `PreviewRun.streamed` (copy, run, "not run: warnings then why"); the binary-format refusal written twice; parser and filter share about 75 near-identical lines; each function appears as an import, a `bindFunction` and a `new X()`, grouped by delivery phase ("Group B (phase 3)"). | local |
@@ -385,7 +387,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 |---|---|---|---|
 | C23 | `Level` (2,455) is eight strategies and five shared services, interleaved. | Strategies: strict/lexer held, strict/lexer windowed, lax (422 lines), any, classify, records (~410). Services every strategy calls: candidate gating, taking a win, reporting, the instrument's frame tree, matching per match kind, binding captures. Strategies never call each other. `processMatch` is at line 305 and the `runBody` it calls at 1711. | structural |
 | C24 | `Body` (2,046) is an interpreter plus all of `apply-templates`. | Interpreter and value production ~480 lines; collection mutation ~255; walking ~375; `apply` in all its forms with `Refusing` ~565, the only part that calls `Level`. | structural |
-| C25 | `compile`'s large classes each mix jobs. | `BodyCompiler` (1,289): emitter, linker, record-level planner (`recordLevel` alone is 167 lines with nine parallel lists), model analysis. `Interner` (322): 60 lines of name table and the rest mutable per-template scope, under a javadoc that says "a builder and nothing else". `Compiler` (594): about 330 lines are passes, not pipeline. `TemplateUses`: a record with seven unrelated statics. `ReferenceCheck` (1,400): one deliberate walk feeding five judges over 35 fields. | structural, compile-internal |
+| C25 | `compile`'s large classes each mix jobs. (*closed by S5 but for `ReferenceCheck` (Q12), §6.5*) | `BodyCompiler` (1,289): emitter, linker, record-level planner (`recordLevel` alone is 167 lines with nine parallel lists), model analysis. `Interner` (322): 60 lines of name table and the rest mutable per-template scope, under a javadoc that says "a builder and nothing else". `Compiler` (594): about 330 lines are passes, not pipeline. `TemplateUses`: a record with seven unrelated statics. `ReferenceCheck` (1,400): one deliberate walk feeding five judges over 35 fields. | structural, compile-internal |
 | C26 | `regex.internal` is 28 classes in six roles, flat; `NodeTree` (1,288) is four units. | `NodeTree` holds shared types, the machine, a compiler and 16 node classes; it is the only engine whose compiler and executor share a file. `package-info` names "four machines" (there are six executors). | structural |
 | C27 | `TypedValue` (1,621) promises a uniform contract that half its variants refuse. | The header says "no switch over the hierarchy remains"; `Stream`, `Events` and the collections throw or answer null from the conversions, inconsistently (a stream asked for text throws, asked for a number answers null), and main code holds about 150 `instanceof`/`case` tests on the variants. Really two families: readable scalars, and holders that can occupy a slot. | structural |
 | C28 | The pipeline's root package is five subsystems, flat, and three classes mix jobs. | 38 classes. `ShapeshifterReader` (780): `XMLReader` adapter, choosing the reading, launching a run, SAX locating, reporting, a re-encoding stream. `LineIndex` (851): index, counting strategies, three stream taps. `XmlRecords` (1,106, `format-xml`): protocol, walk, passing, record and value building, places. `ShapeshifterResourceImpl` holds the editor's logic, against resource → service layering. | structural |
@@ -530,7 +532,7 @@ steps do not depend on it unless stated.
 | **S2** Pin the measured sizes. **Done 2026-12-21** (§6.2): measured, probed, and two comments found untrue | C30 | One test reading the compiled classes with the JDK's `java.lang.classfile` (no new dependency) asserting each constraint the comments record: `Level.bindCaptures` above the hot-method size; `Level.regexMatch`, `match`, `partsMatch`, `Body.body`, `Body.apply`, `NodeTree.Machine.cannotStartAt` below theirs, each with a named margin. | None at run time. The numbers must come from one real `javap`. A JDK update may move javac's output and fail the test: that is the test working. | The test itself. Q3. |
 | **S3** Make the documents true; delete dead vocabulary. **Done 2026-12-21** (§6.4) | C31, C37, C38, C39, part of C35 | Rewrite the six `package-info` files (after S4, to state the new order) and the stale javadoc; add the missing header; delete the `multiline` chain, `isOnePass`, `isByteScanSafe()`, `tier()`, `Replacer.pattern()`, the test-only reader constructors; rename `WHERE_LOADED`; state `ByteMatcher`'s deliberate duplication once at its head; rename `*Test` classes to `Test*`. Performance rationale in comments is kept word for word. | Cold. `tier()` and `Replacer.pattern()` have test callers to rewrite. Q4 for the regex public surface. | Functional gate. |
 | **S4** Break the cycles by moving types. **Done 2026-12-21** (§6.3) | C2, C3, C4, C6, part of C8 | `OutputSink` → `output`. `Codecs` → `value`. `Message`, `Instrument`, `TraceRecorder` → `report`. `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` → `pattern`. `BinaryCasts` → `match`. `UNLOCATABLE` declared on `FunctionContext`, `Instrument`'s aliasing it. `RecordFormat.SIGNATURE` to the compiler that uses it and `refuseNamesOf` to the caller holding both registries. Then a layering test in the style of `TestFormatSeam` that reads the engine's class files and fails on any upward reference, so the order in §5.1 is enforced, not described. | No method body changes, so no inlining change is expected (inferred; confirm with S2 and one `PrintInlining` diff). Public API: about 20 import lines in the pipeline, more in tests and xmlbench. `BinaryCasts`, `PatternCompiler` and its `Compiled` record become public. | Functional gate; the new layering test; stage (1). |
-| **S5** `compile`'s classes by job | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
+| **S5** `compile`'s classes by job. **Done 2026-12-21** (§6.5) | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
 | **S6** Regex: name the route, one compile path | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
 | **S7** The pipeline's packages and its one launcher | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
 | **S8** The readers' shared half | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
@@ -665,6 +667,54 @@ references doclint found are fixed (`CompiledIndex`, `CompiledCapture`, `Verbati
 constructor are where the convention puts them; no method body moved, and `TestMethodSizes`
 passes.
 
+
+### 6.5 S5, built (2026-12-21)
+
+Code moved, never reordered: each call that can refuse runs where it ran, so which error a
+doubly faulty configuration reports is unchanged, and the functional gate (`TestReaderCalls`,
+`TestProjections`, `TestTemplateUses` (now `TestDispatchChecks`), the error-order tests) passes with every other test.
+
+**`BodyCompiler` (1,293 → 781 lines) emits and nothing else.** `Linker` (new) holds the ops that
+name a template, registered as they are built, and what each template's body reads of its
+groups; it links applies to candidates and readings, binds calls, and finds which templates keep
+their children's order. `RecordLevels` (new) plans each level of records: the nine parallel lists
+of `recordLevel` are one `PickPlan` per pick, and the kept-record reasons are its. The
+`copying` analysis stays with the emitter that reads it; `recordModes` moved to the pipeline
+(C13, below). So the class "emits", beside that one analysis.
+
+**`Interner` (322 → 85) is the name table.** `TemplateScope` (new) is the rest: labels, group
+reads, whole and image reads, copies, field reads and the instruction compiling. The compilers
+reach it as `names.scope()`, which shows at each call which half it uses. Its lifetime is
+unchanged (one for the compile, reset per template as before); making it per template would
+change when `groupReads` and `instruction` reset, and is not done.
+
+**`Compiler` (595 → 329) is the pipeline.** `TemplateCompiler` (new) is the step it repeats: the
+loop body, the conditions, the inherited-encoding refusal, the capture refusals, the declared
+encoding, and the hoisting of a template's fields. **`TemplateUses` (487 → 62) is the record and
+its walk**; its eight checks are `DispatchChecks` (new), unchanged and called in the same order:
+seven by the pipeline (`refuseRoutes` before any template compiles), and `lintAnyConditions` by
+`ReferenceCheck`. `TestTemplateUses`, which tests the reserved-mode check, is `TestDispatchChecks`.
+Earlier designs' pointers to `TemplateUses.refuse*` and `lintDispatch` (50, 51, 53, 58) are left
+as the record of what was built then.
+
+**C13.** `readsBytes` is `RefPart.Accessor.Kind.readsBytes()` on the model. A mode's name in a
+message is `Template.modeName(mode, opening)`, which `exec`'s `Body` and `Level` and `compile`'s
+`Projections`, `DispatchChecks` and `ReferenceCheck` all spell through; `Body` keeps a one-line
+`modeName(mode)` delegate so that no hot method's bytecode changes (`TestMethodSizes` passes).
+`BytesParams.of` and `recordModes` are computed once, in the pipeline, and handed to the body
+compiler, `DispatchChecks` and `ReferenceCheck`. References are still classified twice, once
+emitting and once checking: that is `ReferenceCheck`'s walk, left with its judges (Q12).
+
+**C19.** `OutputNode.walk` and `OutputNode.anyMatch`, beside `Holder` on the model, visit each
+instruction before what it holds. Thirteen walks use them: `Reads` (six), `BytesParams.loops`,
+`InputStreams` (two), `TemplateUses`, `MatchCompiler`, `Linker.reached` and `BodyCompiler`'s
+`copiesOrCalls`. The walks that carry something from holder to holder (an item, a repetition, a
+position, an enclosing element) stay hand-written: `Reads.only`, `RootPlanner`'s three,
+`ReaderNotes`' two, `StructureCheck` and `ReferenceCheck`; so does `BytesParams.calls`, whose
+result is whether any of its puts was new. The model's three new methods have tests
+(`TestOutputNode`, `TestTemplate`, `TestRefExpression`).
+
+**Not done.** `ReferenceCheck`'s judges, as Q12 ruled.
 ---
 
 ## 7. Left alone

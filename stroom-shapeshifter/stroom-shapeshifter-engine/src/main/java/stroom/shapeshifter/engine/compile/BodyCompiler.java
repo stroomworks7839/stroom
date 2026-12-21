@@ -30,30 +30,20 @@ import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
-import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledRef;
-import stroom.shapeshifter.engine.graph.CompiledTemplate;
-import stroom.shapeshifter.engine.graph.KeptRecord;
-import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.Replacer;
 import stroom.shapeshifter.engine.graph.VarName;
-import stroom.shapeshifter.engine.graph.WholeNode;
 import stroom.shapeshifter.engine.pattern.PatternKey;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.Codecs;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
-import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.Transforms;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.BytePattern;
@@ -61,12 +51,8 @@ import stroom.shapeshifter.regex.BytePattern;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,6 +63,10 @@ import java.util.function.Function;
 /// context — the interned patterns a regex replace resolves against, the project whose version
 /// gates decide, and the functions a call resolves in. One instance per compile; the vocabulary
 /// it produces is [CompiledOp]'s, kept there beside the run that reads it (design 27 §2.3).
+///
+/// It emits, beside the one analysis emitting reads, which templates copy their record. An op that
+/// names a template is built before the template exists, so it is registered with the [Linker],
+/// which finishes it once every template has compiled.
 final class BodyCompiler {
 
     // What a format is called with and returns, to an author a function (design 51 M20): one
@@ -90,45 +80,6 @@ final class BodyCompiler {
     /// Every variable name, interned as the ops that name one are built (design 30 phase 5).
     private final Interner names;
 
-    /// The ops that cannot be finished until every template has compiled, collected as they are
-    /// built (design 29 §3.2).
-    ///
-    /// An apply's mode and a call's name both name a template, and a body compiles before the
-    /// templates it names exist. Collecting the ops here rather than walking the compiled bodies
-    /// afterwards is what makes [#link] total: an op that is built is registered, so no
-    /// nesting — a switch case inside a for-each inside a variable — can hide one.
-    private final List<CompiledOp.Apply> applies = new ArrayList<>();
-    private final List<CompiledOp.CallTemplate> calls = new ArrayList<>();
-
-    /// Whether an apply hands on a group of its match that is not the whole of it: the level it
-    /// opens is placed by where the group lies in the match, which only a group sliced from the
-    /// match's own bytes can say (design 53 step 1b's review).
-    ///
-    /// @return whether any compiled apply hands on such a group
-    boolean handsOnGroups() {
-        for (final CompiledOp.Apply apply : applies) {
-            if (apply.locatable() && !apply.wholeParentContent()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// The applies into a mode of records, each with what it reads or null for one handed values,
-    /// in the order they were built: [#link] gives each its level (design 50 §15).
-    private final Map<CompiledOp.Apply, Reads.Read> recordApplies = new LinkedHashMap<>();
-
-    /// What each template reads of its groups, path by path, by the template (design 51 M15): the
-    /// interner's, as the template's body began to compile, which its captures and conditions add to.
-    private final Map<Template, FieldReads> fieldReads = new IdentityHashMap<>();
-
-    /// The nodes the record templates build whole, and why, said once [#link] has resolved them.
-    private List<WholeNode> wholeNodes = List.of();
-
-    /// The record templates whose records are kept as they stood, and why, as the record levels are
-    /// made (design 52 §10.2, §10.3).
-    private final Set<KeptRecord> keptRecords = new LinkedHashSet<>();
-
     /// The formats a reader's call may name (design 50 S7).
     private final FormatRegistry formats;
 
@@ -136,440 +87,42 @@ final class BodyCompiler {
     private final Set<String> recordModes;
     /// The templates that copy their record, or call one that does, by name (design 52 §10.2).
     private final Set<String> copying;
-    /// The templates whose records keep their children's order, found once all have compiled.
-    private Set<Template> ordering = Set.of();
 
     /// What each dispatch reads, by the reader's events it selects (design 51 M16).
     private final Reads reads;
 
-    /// @param patterns the project's interned patterns, already collected — a regex replace
-    ///                 resolves its [BytePattern] here, once
-    /// @param formats  the formats registered with this compile, which a read names
-    /// @param reads    what each dispatch reads
-    BodyCompiler(final Map<PatternKey, BytePattern> patterns,
-                 final Project project,
-                 final Functions functions,
-                 final Interner names,
-                 final FormatRegistry formats,
-                 final Reads reads) {
-        this.patterns = patterns;
-        this.project = project;
-        this.functions = functions;
-        this.names = names;
-        this.formats = formats;
-        this.recordModes = recordModes(project);
-        this.copying = copying(project);
-        this.reads = reads;
-    }
+    /// The ops that name a template, registered as they are built, to be linked once every
+    /// template has compiled.
+    private final Linker linker;
 
     // The template whose body is compiling
     private String template;
     /// The template whose body is compiling, whose readers its dispatches read with.
     private Template owner;
 
-    /// Give every collected op the template or templates it names, now that all of them exist.
-    ///
-    /// An apply whose mode answers to nothing gets an empty list and matches nothing, and a
-    /// call naming no template gets null and does nothing — both are what the lookups they
-    /// replace returned.
-    ///
-    /// @param templates every compiled template, in authored order — which is all linking needs,
-    ///                  so it is what linking is given rather than the graph they belong to
-    /// @param variants  by the same position, a template's compilings for the other readings it
-    ///                  can be handed text in, or null where it has none
-    /// @param run       the encoding the project is compiled for
-    void link(final CompiledTemplate[] templates, final CompiledTemplate[][] variants, final Encoding run) {
-        // Built here and discarded here. Linking is the only thing that ever asks a compiled
-        // project which templates answer to a mode or a name, and a graph that kept the indexes
-        // afterwards would be carrying its own scaffolding — and inviting the reading that
-        // something still looks a template up while a record is running. Nothing does.
-        final Map<String, List<Integer>> byMode = new HashMap<>();
-        final Map<String, CompiledTemplate> byName = new HashMap<>();
-        for (int i = 0; i < templates.length; i++) {
-            final CompiledTemplate template = templates[i];
-            byMode.computeIfAbsent(template.template().mode(), mode -> new ArrayList<>()).add(i);
-            // A duplicated name means its first bearer, as the lookup this replaces did.
-            byName.putIfAbsent(template.template().name(), template);
-        }
-        // Text other than UTF-8 is only ever text some template reads: where none does, nothing
-        // handed anywhere is converted, and no apply holds a target to compare against
-        final boolean otherText = readsOtherText(templates, run) || readsOtherText(variants, run);
-        for (final CompiledOp.Apply apply : applies) {
-            // An apply whose mode answers to nothing gets an empty list and matches nothing.
-            final List<Integer> mode = byMode.getOrDefault(apply.directive().mode(), List.of());
-            final CompiledTemplate[] candidates = new CompiledTemplate[mode.size()];
-            for (int i = 0; i < candidates.length; i++) {
-                candidates[i] = templates[mode.get(i)];
-            }
-            final CompiledTemplate[][] byReading = byReading(mode, templates, variants, run);
-            Encoding[] targets = null;
-            if (byReading != null) {
-                targets = new Encoding[byReading.length];
-                for (int i = 0; i < byReading.length; i++) {
-                    targets[i] = byReading[i] == null ? null : handedIn(byReading[i], run);
-                }
-            }
-            apply.link(candidates, otherText ? handedIn(candidates, run) : null, byReading, targets);
-        }
-        final Projections projections = new Projections(templates, fieldReads);
-        ordering = ordering(templates);
-        for (final Map.Entry<CompiledOp.Apply, Reads.Read> apply : recordApplies.entrySet()) {
-            apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue(), projections));
-        }
-        wholeNodes = projections.wholeNodes();
-        for (final CompiledOp.CallTemplate call : calls) {
-            final CompiledTemplate target = byName.get(call.name());
-            call.link(target, target == null ? CompiledOp.EMPTY_PARAMS : params(call, target));
-        }
-    }
-
-    /// A mode's candidates for each reading text handed to it can be in, indexed by the reading's
-    /// ordinal (design 50's encoding review, step C): a candidate compiled for more than one
-    /// reading as its variant for that one, any other as it is.
-    ///
-    /// @return the candidates by reading, or null where no candidate has more than one
-    private static CompiledTemplate[][] byReading(final List<Integer> mode,
-                                                  final CompiledTemplate[] templates,
-                                                  final CompiledTemplate[][] variants,
-                                                  final Encoding run) {
-        final Set<Encoding> readings = EnumSet.noneOf(Encoding.class);
-        for (final int index : mode) {
-            if (variants[index] != null) {
-                readings.add(reading(templates[index], run));
-                for (final CompiledTemplate variant : variants[index]) {
-                    readings.add(reading(variant, run));
-                }
-            }
-        }
-        if (readings.isEmpty()) {
-            return null;
-        }
-        final CompiledTemplate[][] byReading = new CompiledTemplate[Encoding.values().length][];
-        for (final Encoding reading : readings) {
-            final CompiledTemplate[] candidates = new CompiledTemplate[mode.size()];
-            for (int i = 0; i < candidates.length; i++) {
-                final int index = mode.get(i);
-                candidates[i] = templates[index];
-                if (variants[index] != null) {
-                    for (final CompiledTemplate variant : variants[index]) {
-                        if (reading(variant, run) == reading) {
-                            candidates[i] = variant;
-                        }
-                    }
-                }
-            }
-            byReading[reading.ordinal()] = candidates;
-        }
-        return byReading;
-    }
-
-    /// The reading a compiled template is for, as a dispatch chooses by it.
-    private static Encoding reading(final CompiledTemplate template, final Encoding run) {
-        return (template.encoding() == null ? run : template.encoding()).reading();
-    }
-
-    /// Whether any variant reads text that is not UTF-8.
-    private static boolean readsOtherText(final CompiledTemplate[][] variants, final Encoding run) {
-        for (final CompiledTemplate[] others : variants) {
-            if (others != null && readsOtherText(others, run)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// Whether any template reads text that is not UTF-8: the only text a value can be in, besides
-    /// the UTF-8 the engine makes, and raw, which is bytes and never converted.
-    private static boolean readsOtherText(final CompiledTemplate[] templates, final Encoding run) {
-        for (final CompiledTemplate template : templates) {
-            final Encoding reading = template.encoding() == null ? run : template.encoding();
-            if (reading != Encoding.RAW && !reading.isUtf8Compatible()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// The encoding text handed to these candidates is converted to (design 50's encoding review,
-    /// step C): the one they all read, or null where nothing is converted — they read raw, which is
-    /// bytes and no text, or no one encoding, or there are none. Candidates reading UTF-8 and the
-    /// encodings it contains read one encoding for this, UTF-8, which text in another is converted
-    /// to and which those encodings' own text already is.
-    private static Encoding handedIn(final CompiledTemplate[] candidates, final Encoding run) {
-        Encoding reads = null;
-        for (final CompiledTemplate candidate : candidates) {
-            final Encoding reading = reading(candidate, run);
-            final Encoding into = reading.isUtf8Compatible() ? Encoding.UTF_8 : reading;
-            if (reads != null && into != reads) {
-                return null;
-            }
-            reads = into;
-        }
-        return reads == Encoding.RAW ? null : reads;
-    }
-
-    /// A mode of records as an apply enters it: its paths' routes, each a pick (design 51 step 4b2),
-    /// and at each the union of the fields its paths read, in the order they are first read,
-    /// template by template, and the paths read of each (design 51 M15); each template's groups as
-    /// indexes into its pick's union; and, where the apply dispatches a reader's events, the reader,
-    /// told the picks, each asked for its records whole where a path at it reads group 0 (design 52
-    /// F3), and for an image where one reads `image()` (design 50 §4.3).
-    private RecordLevel recordLevel(final CompiledOp.Apply apply,
-                                    final Reads.Read read,
-                                    final Projections projections) {
-        final RecordFormat format = read == null ? null : formats.format(read.format());
-        final boolean passes = apply.directive().copiesThrough();
-        final CompiledTemplate[] candidates = apply.candidates();
-        // Each route the mode's paths pick, in the order they are first picked, and the template
-        // that first picks it, which a format's refusal names
-        final Map<Route, Integer> routes = new LinkedHashMap<>();
-        final List<String> picks = new ArrayList<>();
-        final List<Map<String, Integer>> unions = new ArrayList<>();
-        final List<Map<String, Projection>> built = new ArrayList<>();
-        final List<Boolean> images = new ArrayList<>();
-        // Whether a template at each pick asks for children, its records then keeping their order
-        final List<Boolean> orders = new ArrayList<>();
-        final List<Boolean> records = new ArrayList<>();
-        final List<Boolean> copies = new ArrayList<>();
-        // The template that first keeps each pick's records, which a template sharing it is told of
-        final List<String> keepers = new ArrayList<>();
-        final int[] at = new int[candidates.length];
-        String readsAlone = null;
-        int readers = 0;
-        for (int i = 0; i < candidates.length; i++) {
-            at[i] = Routes.NONE;
-            if (!(candidates[i].match() instanceof final CompiledMatch.Path record)) {
-                continue;
-            }
-            final Integer known = routes.putIfAbsent(record.route(), routes.size());
-            final int pick = known == null ? routes.size() - 1 : known;
-            if (known == null) {
-                picks.add(candidates[i].template().name());
-                unions.add(new LinkedHashMap<>());
-                built.add(new LinkedHashMap<>());
-                images.add(false);
-                orders.add(false);
-                records.add(false);
-                copies.add(false);
-                keepers.add(null);
-            }
-            at[i] = pick;
-            final String[] groupNames = record.groupNames();
-            final Map<String, Integer> union = unions.get(pick);
-            for (int group = 1; group < groupNames.length; group++) {
-                union.putIfAbsent(groupNames[group], union.size() + 1);
-            }
-            final Projection fields = projections.fields(candidates[i]);
-            for (final String field : fields.names()) {
-                final Projection member = fields.member(field);
-                if (member != null) {
-                    built.get(pick).merge(field, member, Projection::union);
-                }
-            }
-            images.set(pick, images.get(pick) || record.image());
-            orders.set(pick, orders.get(pick) || ordering.contains(candidates[i].template()));
-            records.set(pick, records.get(pick) || record.record());
-            // Copying through, a record a template may leave untaken is written as it stood (design 52 §10.3)
-            copies.set(pick, copies.get(pick) || keeps(candidates[i], passes));
-            final String keeper = candidates[i].template().name();
-            final String keeperId = candidates[i].template().id();
-            if (record.copy()) {
-                keptRecords.add(new KeptRecord(keeper, KeptRecord.COPIES, keeperId));
-            } else if (passes && mayLeave(candidates[i])) {
-                keptRecords.add(new KeptRecord(keeper, KeptRecord.passes(apply.template()), keeperId));
-            }
-            if (copies.get(pick) && keepers.get(pick) == null) {
-                keepers.set(pick, keeper);
-            }
-            if (record.copy() && format != null && !format.keepsRecords()) {
-                throw new ConfigException("Template '" + candidates[i].template().name() + "' copies its record, and"
-                                          + " template '" + apply.template() + "' dispatches '" + read.events()
-                                          + "', read as " + read.format() + ", which keeps no record as it stood"
-                                          + " to copy");
-            }
-            if (record.copy() && format != null) {
-                // Whether a copy writes an attribute is the format's to say, so judged here
-                StructureCheck.copies(candidates[i].template(), format::copiesAttribute);
-            }
-            readsAlone = candidates[i].template().name();
-            readers++;
-        }
-        // A reader keeps a pick's records for every template at it: one that keeps them for no reason
-        // of its own is told whose they are
-        for (int i = 0; i < candidates.length; i++) {
-            if (at[i] != Routes.NONE && copies.get(at[i]) && !keeps(candidates[i], passes)) {
-                keptRecords.add(new KeptRecord(candidates[i].template().name(),
-                        KeptRecord.shares(keepers.get(at[i])), candidates[i].template().id()));
-            }
-        }
-        final List<Route> picked = new ArrayList<>(routes.keySet());
-        if (picked.isEmpty()) {
-            // A mode of named templates alone reads at the value it is handed, and offers its
-            // records to none
-            picked.add(Route.ROOT);
-            picks.add(null);
-            unions.add(new LinkedHashMap<>());
-            built.add(new LinkedHashMap<>());
-            images.add(false);
-            orders.add(false);
-            records.add(false);
-            // Copying through, its reader is told no pick, and passes the whole of what it reads
-            copies.add(false);
-        }
-        int widest = 1;
-        for (final Map<String, Integer> union : unions) {
-            widest = Math.max(widest, union.size() + 1);
-        }
-        final int[][] indexes = new int[candidates.length][];
-        for (int i = 0; i < candidates.length; i++) {
-            if (candidates[i].match() instanceof final CompiledMatch.Path record) {
-                indexes[i] = indexes(record.groupNames(), unions.get(at[i]), widest);
-            }
-        }
-        final List<Pick> made = new ArrayList<>();
-        final TypedValue[][] keys = new TypedValue[picked.size()][];
-        for (int pick = 0; pick < picked.size(); pick++) {
-            final List<String> fields = new ArrayList<>(unions.get(pick).keySet());
-            keys[pick] = new TypedValue[fields.size() + 1];
-            for (int i = 0; i < fields.size(); i++) {
-                keys[pick][i + 1] = TypedValue.of(fields.get(i));
-            }
-            if (format != null) {
-                final String refused = format.checkFields(fields);
-                if (refused != null) {
-                    throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
-                                              + "', read as " + read.format() + ": " + refused);
-                }
-                final String routeRefused = format.check(picked.get(pick), read.options());
-                if (routeRefused != null) {
-                    throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
-                                              + "', read as " + read.format() + ", to template '" + picks.get(pick)
-                                              + "': " + routeRefused);
-                }
-            }
-            // A dispatch that copies through keeps every record, to write one no template takes
-            made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), records.get(pick),
-                    images.get(pick), false, copies.get(pick), orders.get(pick)));
-        }
-        if (format != null && picked.size() > 1) {
-            final String refused = format.checkRoutes(picked);
-            if (refused != null) {
-                throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
-                                          + "', read as " + read.format() + ", to templates '"
-                                          + String.join("', '", picks) + "': " + refused);
-            }
-        }
-        RecordReader reader = null;
-        if (format != null) {
-            reader = passes
-                    ? format.passing(RecordLevel.told(made, at, true), read.options())
-                    : format.reader(made, read.options());
-            if (reader == null) {
-                throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
-                                          + "', read as " + read.format() + ", copying through what no template"
-                                          + " takes, and " + read.format() + " has no form as it stands to copy");
-            }
-        }
-        return new RecordLevel(keys, indexes, at, List.copyOf(made), Routes.of(picked),
-                reader,
-                format == null ? null : format.name(),
-                readers == 1 ? readsAlone : null,
-                format != null && format.access() == StreamSource.Access.SEEKABLE,
-                passes);
-    }
-
-    /// Whether a template may leave a record at its path untaken: its conditions may fail, its limit
-    /// be reached, or it take only the parent's matches it counts (design 51 M10).
-    // Whether a template keeps its records for a reason of its own: it copies them, or a dispatch
-    // copying through may leave one
-    private static boolean keeps(final CompiledTemplate template, final boolean passes) {
-        return template.match() instanceof final CompiledMatch.Path record && record.copy()
-               || passes && mayLeave(template);
-    }
-
-    private static boolean mayLeave(final CompiledTemplate template) {
-        return template.conditions() != null || template.maxMatch() >= 0 || template.parentOnly() != null;
-    }
-
-    /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in
-    /// order and as many as the reading's array holds, as a mode of one template's are, so that it
-    /// copies nothing.
-    private static int[] indexes(final String[] groupNames, final Map<String, Integer> union, final int widest) {
-        final int[] indexes = new int[groupNames.length];
-        boolean same = groupNames.length == widest;
-        for (int group = 1; group < groupNames.length; group++) {
-            indexes[group] = union.get(groupNames[group]);
-            same &= indexes[group] == group;
-        }
-        return same ? RecordLevel.SAME : indexes;
-    }
-
-    /// The templates whose records keep the order their elements' children came in (design 52 G3):
-    /// each that asks for children, and each that calls a template that does, or dispatches into a
-    /// mode where one does, at any remove. A call runs against the caller's record, and a dispatch
-    /// may hand the record on, so either asks for what the template reached asks for.
-    private Set<Template> ordering(final CompiledTemplate[] templates) {
-        final Map<String, List<Template>> byName = new HashMap<>();
-        final Map<String, List<Template>> byMode = new HashMap<>();
-        final Map<Template, Set<String>> callees = new HashMap<>();
-        final Map<Template, Set<String>> modes = new HashMap<>();
-        final Set<Template> ordering = new HashSet<>();
-        for (final CompiledTemplate compiled : templates) {
-            final Template template = compiled.template();
-            byName.computeIfAbsent(template.name(), ignored -> new ArrayList<>()).add(template);
-            byMode.computeIfAbsent(template.mode(), ignored -> new ArrayList<>()).add(template);
-            final Set<String> called = new HashSet<>();
-            final Set<String> into = new HashSet<>();
-            reached(template.body(), called, into);
-            callees.put(template, called);
-            modes.put(template, into);
-            final FieldReads read = fieldReads.get(template);
-            if (read != null && read.asksChildren()) {
-                ordering.add(template);
-            }
-        }
-        boolean grew = true;
-        while (grew) {
-            grew = false;
-            for (final Map.Entry<Template, Set<String>> caller : callees.entrySet()) {
-                final Template template = caller.getKey();
-                if (!ordering.contains(template)
-                    && (asks(caller.getValue(), byName, ordering) || asks(modes.get(template), byMode, ordering))) {
-                    ordering.add(template);
-                    grew = true;
-                }
-            }
-        }
-        return ordering;
-    }
-
-    // Whether any template of the names or modes given is one that asks
-    private static boolean asks(final Set<String> keys,
-                                final Map<String, List<Template>> templates,
-                                final Set<Template> ordering) {
-        for (final String key : keys) {
-            for (final Template template : templates.getOrDefault(key, List.of())) {
-                if (ordering.contains(template)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    // The templates a body calls and the modes it dispatches into, however deep
-    private static void reached(final List<OutputNode> body, final Set<String> called, final Set<String> into) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.CallTemplate call) {
-                called.add(call.name());
-            } else if (node instanceof final OutputNode.ApplyTemplates apply) {
-                into.add(apply.directive().mode());
-            } else if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> nested : holder.bodies()) {
-                    reached(nested, called, into);
-                }
-            }
-        }
+    /// @param patterns the project's interned patterns, already collected — a regex replace
+    ///                 resolves its [BytePattern] here, once
+    /// @param formats  the formats registered with this compile, which a read names
+    /// @param reads    what each dispatch reads
+    /// @param recordModes the modes whose templates are records
+    /// @param linker   the linker each op that names a template is registered with
+    BodyCompiler(final Map<PatternKey, BytePattern> patterns,
+                 final Project project,
+                 final Functions functions,
+                 final Interner names,
+                 final FormatRegistry formats,
+                 final Reads reads,
+                 final Set<String> recordModes,
+                 final Linker linker) {
+        this.patterns = patterns;
+        this.project = project;
+        this.functions = functions;
+        this.names = names;
+        this.formats = formats;
+        this.recordModes = recordModes;
+        this.copying = copying(project);
+        this.reads = reads;
+        this.linker = linker;
     }
 
     /// The templates that copy their record, or call, at any depth, one that does: a call runs the
@@ -603,19 +156,12 @@ final class BodyCompiler {
 
     // Whether a body copies, noting the templates it calls on the way
     private static boolean copiesOrCalls(final List<OutputNode> body, final Set<String> called) {
-        boolean copies = false;
-        for (final OutputNode node : body) {
-            if (node instanceof OutputNode.Copy) {
-                copies = true;
-            } else if (node instanceof final OutputNode.CallTemplate call) {
+        OutputNode.walk(body, node -> {
+            if (node instanceof final OutputNode.CallTemplate call) {
                 called.add(call.name());
-            } else if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> nested : holder.bodies()) {
-                    copies |= copiesOrCalls(nested, called);
-                }
             }
-        }
-        return copies;
+        });
+        return OutputNode.anyMatch(body, node -> node instanceof OutputNode.Copy);
     }
 
     // A copy writes the template's record as it stood, or its children of a label: what a reader
@@ -633,24 +179,8 @@ final class BodyCompiler {
                                               ? "the source is the input, which is no record a reader kept"
                                               : "over bytes, the match written again is the copy"));
         }
-        names.copied();
+        names.scope().copied();
         return new CompiledOp.Copy(copy.copiedLabel());
-    }
-
-    /// The modes whose templates are records, from the model, so that an apply-templates is
-    /// compiled to its instruction before the templates it names have compiled; every other mode
-    /// is bytes. Whether a mode mixes them is [TemplateUses]'s to refuse.
-    ///
-    /// @param project the project, its templates' matches and modes as the model holds them
-    /// @return each mode that holds a record template
-    static Set<String> recordModes(final Project project) {
-        final Set<String> modes = new HashSet<>();
-        for (final Template template : project.templates()) {
-            if (template.match() instanceof MatchExpression.Path) {
-                modes.add(template.mode());
-            }
-        }
-        return modes;
     }
 
     /// Compile a template's body.
@@ -660,7 +190,7 @@ final class BodyCompiler {
     CompiledOp[] compile(final Template template) {
         this.owner = template;
         this.template = template.name();
-        fieldReads.put(template, names.fieldReads());
+        linker.fieldReads(template, names.scope().fieldReads());
         return compile(template.body());
     }
 
@@ -669,9 +199,9 @@ final class BodyCompiler {
         final List<CompiledOp> ops = new ArrayList<>(body.size());
         // What a node read whole is said to be read by: each instruction as it compiles, and the
         // enclosing one again once a body within it is done
-        final String enclosing = names.instruction(null);
+        final String enclosing = names.scope().instruction(null);
         for (final OutputNode node : body) {
-            names.instruction(spelling(node));
+            names.scope().instruction(spelling(node));
             final CompiledOp op = switch (node) {
                 case final OutputNode.Text text ->
                     new CompiledOp.Text(TypedValue.of(text.value()));
@@ -711,13 +241,13 @@ final class BodyCompiler {
                             Dispatch.effective(apply.directive().dispatch(), project),
                             template,
                             arguments(apply.directive().withParam()));
-                    applies.add(applyOp);
+                    linker.apply(applyOp);
                     // The mode chooses the instruction, once, here: a level of records is entered
                     // by an instruction of its own, so the byte apply gains no test (design 42 §3).
                     // A reader hands records whatever the mode holds; a mode it reaches that holds
-                    // anything else is refused once every template is known (TemplateUses.refuseReads).
+                    // anything else is refused once every template is known (DispatchChecks.refuseReads).
                     if (read != null || recordModes.contains(apply.directive().mode())) {
-                        recordApplies.put(applyOp, read);
+                        linker.records(applyOp, read);
                         yield new CompiledOp.ApplyRecords(applyOp);
                     }
                     if (apply.directive().copiesThrough()) {
@@ -733,10 +263,10 @@ final class BodyCompiler {
                 case final OutputNode.CallTemplate value -> {
                     final CompiledOp.CallTemplate call =
                             new CompiledOp.CallTemplate(value.name(), arguments(value.withParam()));
-                    calls.add(call);
-                    names.called();
+                    linker.call(call);
+                    names.scope().called();
                     if (copying.contains(value.name())) {
-                        names.copied();
+                        names.scope().copied();
                     }
                     yield call;
                 }
@@ -907,23 +437,8 @@ final class BodyCompiler {
             };
             ops.add(op);
         }
-        names.instruction(enclosing);
+        names.scope().instruction(enclosing);
         return ops.toArray(new CompiledOp[0]);
-    }
-
-    /// The nodes the record templates build whole, and why (design 51 M15), once [#link] has run.
-    ///
-    /// @return the nodes, template by template in authored order
-    List<WholeNode> wholeNodes() {
-        return wholeNodes;
-    }
-
-    /// The record templates whose records are kept as they stood, and why (design 52 §10.2, §10.3),
-    /// once [#link] has run.
-    ///
-    /// @return the templates, each with each reason once, in the order the compile met them
-    List<KeptRecord> keptRecords() {
-        return List.copyOf(keptRecords);
     }
 
     /// A `conditions`' `let`, compiled for the template whose body was compiled last (design 51 §6.4):
@@ -1258,34 +773,8 @@ final class BodyCompiler {
         return withParam.stream()
                 .map(param -> new CompiledOp.Arg(names.intern(param.name()),
                         RefCompiler.compile(param.value(), names),
-                        names.isBytes(param.value())))
+                        names.scope().isBytes(param.value())))
                 .toArray(CompiledOp.Arg[]::new);
-    }
-
-    /// Which parameters a call site leaves unsupplied, and their defaults encoded.
-    ///
-    /// A parameter the caller supplies needs nothing here — the argument binds it. One it does
-    /// not needs its declared default, made once rather than per call, and a declared parameter
-    /// with no default is still named so that the call shadows it and cannot read the caller's
-    /// variable of the same name.
-    private CompiledOp.Param[] params(final CompiledOp.CallTemplate call,
-                                      final CompiledTemplate target) {
-        final List<CompiledOp.Param> declared = new ArrayList<>();
-        for (final Template.ParamDecl parameter : target.template().param()) {
-            final VarName name = names.intern(parameter.name());
-            boolean supplied = false;
-            for (final CompiledOp.Arg arg : call.args()) {
-                if (arg.name().equals(name)) {
-                    supplied = true;
-                    break;
-                }
-            }
-            declared.add(new CompiledOp.Param(name,
-                    !supplied && parameter.defaultValue() != null
-                            ? TypedValue.of(parameter.defaultValue())
-                            : null));
-        }
-        return declared.toArray(CompiledOp.EMPTY_PARAMS);
     }
 
     /// How an arithmetic instruction's select count is checked.

@@ -83,6 +83,19 @@ public record Template(String id,
         }
     }
 
+    /// A mode as a message names it, at the start of a sentence or within one: the compile's
+    /// refusals and the run's messages spell it alike.
+    ///
+    /// @param mode    the mode, or null for the default one
+    /// @param opening whether the name starts the sentence
+    /// @return the name
+    public static String modeName(final String mode, final boolean opening) {
+        if (mode == null) {
+            return opening ? "The default mode" : "the default mode";
+        }
+        return (opening ? "Mode '" : "mode '") + mode + "'";
+    }
+
     /// Whether the template is called by name alone: it has no match, and no apply-templates offers
     /// it anything (design 51 M11).
     ///

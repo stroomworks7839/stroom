@@ -118,20 +118,9 @@ final class Reads {
     /// @param name the name
     /// @return true where one selects the name alone
     static boolean dispatched(final List<OutputNode> body, final String name) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().select() != null
-                && name.equals(apply.directive().select().bareName())) {
-                return true;
-            }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (dispatched(inner, name)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return OutputNode.anyMatch(body, node -> node instanceof final OutputNode.ApplyTemplates apply
+                                                 && apply.directive().select() != null
+                                                 && name.equals(apply.directive().select().bareName()));
     }
 
     /// Whether a `for-each` in a body, however deep, walks a reader's events by the name they are
@@ -141,19 +130,8 @@ final class Reads {
     /// @param name the name
     /// @return true where one selects the name alone
     static boolean iterated(final List<OutputNode> body, final String name) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ForEach each && name.equals(each.select().bareName())) {
-                return true;
-            }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (iterated(inner, name)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return OutputNode.anyMatch(body, node -> node instanceof final OutputNode.ForEach each
+                                                 && name.equals(each.select().bareName()));
     }
 
     /// Every call to a format in a template's own body, however deep, whether its events are
@@ -164,22 +142,12 @@ final class Reads {
     /// @return its reader calls, in body order
     List<OutputNode.Call> calls(final Template template) {
         final List<OutputNode.Call> calls = new ArrayList<>();
-        calls(template.body(), calls);
-        return calls;
-    }
-
-    // The reader calls in a body, however deep, added to `calls`
-    private void calls(final List<OutputNode> body, final List<OutputNode.Call> calls) {
-        for (final OutputNode node : body) {
+        OutputNode.walk(template.body(), node -> {
             if (node instanceof final OutputNode.Call call && isReader(call)) {
                 calls.add(call);
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    calls(inner, calls);
-                }
-            }
-        }
+        });
+        return calls;
     }
 
     /// Whether a body, however deep, hands a name on whole (design 51 step 3c): as a parameter of
@@ -192,19 +160,7 @@ final class Reads {
     /// @param name the name
     /// @return true where one does
     static boolean handedOn(final List<OutputNode> body, final String name) {
-        for (final OutputNode node : body) {
-            if (handsOn(node, name)) {
-                return true;
-            }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (handedOn(inner, name)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return OutputNode.anyMatch(body, node -> handsOn(node, name));
     }
 
     /// Whether a node itself, not what it holds, hands a name on whole: as a parameter of a template
@@ -258,20 +214,8 @@ final class Reads {
     /// @param body     the body
     /// @return true where one does
     boolean any(final Template template, final List<OutputNode> body) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply
-                && of(template, apply.directive()) != null) {
-                return true;
-            }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (any(template, inner)) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return OutputNode.anyMatch(body, node -> node instanceof final OutputNode.ApplyTemplates apply
+                                                 && of(template, apply.directive()) != null);
     }
 
     /// Whether every dispatch in a body, however deep, reads.
@@ -366,19 +310,13 @@ final class Reads {
     private void collect(final Template template,
                          final List<OutputNode> body,
                          final Map<String, OutputNode.Call> named) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.Call call && call.name() != null && isReader(call)) {
-                if (named.putIfAbsent(call.name(), call) != null) {
-                    throw new ConfigException("Template '" + template.name() + "' binds two readers' events to '"
-                                              + call.name() + "': each reader's events have a name of their own");
-                }
+        OutputNode.walk(body, node -> {
+            if (node instanceof final OutputNode.Call call && call.name() != null && isReader(call)
+                && named.putIfAbsent(call.name(), call) != null) {
+                throw new ConfigException("Template '" + template.name() + "' binds two readers' events to '"
+                                          + call.name() + "': each reader's events have a name of their own");
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    collect(template, inner, named);
-                }
-            }
-        }
+        });
     }
 
     /// A dispatch's reading of a reader's events: a format's records, read from the bytes its call

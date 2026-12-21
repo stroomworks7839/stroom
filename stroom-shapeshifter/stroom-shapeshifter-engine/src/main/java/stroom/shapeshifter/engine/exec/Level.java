@@ -455,7 +455,7 @@ final class Level {
     // Caught around the level and not at each match, which would grow the matching methods past their
     // inlining (design 54 B2); a pattern run outside any level is Run's to say (design 55 C1)
     private AbortRun outOfSteps(final String mode, final MatchLimitException e) {
-        messages.add(new Message(Severity.FATAL, "A pattern in " + Body.modeName(mode, false)
+        messages.add(new Message(Severity.FATAL, "A pattern in " + Template.modeName(mode, false)
                                                  + " ran out of steps, and the run stopped: " + e.getMessage()));
         return new AbortRun();
     }
@@ -1281,7 +1281,7 @@ final class Level {
                     : locate(inputBase, start);
             if (pick < 0) {
                 if (start != Records.NOWHERE && start == stuckAt) {
-                    messages.add(new Message(Severity.ERROR, Body.modeName(mode, true)
+                    messages.add(new Message(Severity.ERROR, Template.modeName(mode, true)
                             + " could not read past a record that cannot be read: its reader stays where it"
                             + " is, so no more is read."), inputOffset);
                     break;
@@ -1357,7 +1357,7 @@ final class Level {
     private void untaken(final Records records, final Output out, final String mode) {
         final Verbatim kept = records.verbatim();
         if (kept == null) {
-            throw new IllegalStateException(Body.modeName(mode, true) + " left a record untaken that was not kept"
+            throw new IllegalStateException(Template.modeName(mode, true) + " left a record untaken that was not kept"
                                             + " to copy through");
         }
         body.structure(() -> kept.writeTo(out.sink()), "copying through into mode", throughMode(mode));
@@ -1432,7 +1432,7 @@ final class Level {
         final String where = inputBase > 0 && inputBase < Instrument.UNLOCATABLE
                 ? "; the content starts at input byte " + inputBase
                 : "";
-        final String who = level.reads() == null ? Body.modeName(mode, true) : "Template '" + level.reads() + "'";
+        final String who = level.reads() == null ? Template.modeName(mode, true) : "Template '" + level.reads() + "'";
         final String said = who + " could not read a record: " + records.problem() + where;
         if (gated) {
             messages.add(new Message(Severity.ERROR, said));
@@ -1459,8 +1459,8 @@ final class Level {
         final boolean minMatchFailed = reportMinimums(templates, counts, allowed, Instrument.UNLOCATABLE);
         if (!minMatchFailed && !ignoreErrors && untaken > 0) {
             messages.add(new Message(Severity.ERROR, untaken == 1
-                    ? "No template in " + Body.modeName(mode, false) + " took record " + firstUntaken
-                    : "No template in " + Body.modeName(mode, false) + " took " + untaken
+                    ? "No template in " + Template.modeName(mode, false) + " took record " + firstUntaken
+                    : "No template in " + Template.modeName(mode, false) + " took " + untaken
                       + " records, the first of them record "
                       + firstUntaken));
         }

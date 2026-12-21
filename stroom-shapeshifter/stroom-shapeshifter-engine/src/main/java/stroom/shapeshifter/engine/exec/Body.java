@@ -22,6 +22,7 @@ import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -1993,7 +1994,7 @@ final class Body {
         }
         messages.add(new Message(Severity.ERROR, "Template '" + op.template() + "' reached apply-templates' "
                                                  + "max_depth of " + op.directive().maxDepth() + " dispatching to "
-                                                 + modeName(op.directive().mode(), false)
+                                                 + Template.modeName(op.directive().mode(), false)
                                                  + ": what it would have dispatched is not read"));
     }
 
@@ -2007,20 +2008,9 @@ final class Body {
         return selected != null && !selected.isEmpty();
     }
 
+    // A mode as a message names it at the start of a sentence
     private static String modeName(final String mode) {
-        return modeName(mode, true);
-    }
-
-    /// A mode as a message names it, at the start of a sentence or within one.
-    ///
-    /// @param mode    the mode, or null for the default one
-    /// @param opening whether the name starts the sentence
-    /// @return the name
-    static String modeName(final String mode, final boolean opening) {
-        if (mode == null) {
-            return opening ? "The default mode" : "the default mode";
-        }
-        return (opening ? "Mode '" : "mode '") + mode + "'";
+        return Template.modeName(mode, true);
     }
 
     /// A stream's reader whose failures are the stream's (design 50 S10): said as a stream

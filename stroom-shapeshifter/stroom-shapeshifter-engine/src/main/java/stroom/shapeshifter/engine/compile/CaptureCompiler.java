@@ -35,9 +35,9 @@ final class CaptureCompiler {
         for (final CaptureBinding capture : captures) {
             final CompiledCapture.Source source = switch (capture.select()) {
                 case final CaptureBinding.CaptureSource.Group group ->
-                    new CompiledCapture.Source.Group(names.localGroup(group.group()));
+                    new CompiledCapture.Source.Group(names.scope().localGroup(group.group()));
                 case final CaptureBinding.CaptureSource.Label label ->
-                    new CompiledCapture.Source.Group(names.group(label.label()));
+                    new CompiledCapture.Source.Group(names.scope().group(label.label()));
                 case final CaptureBinding.CaptureSource.Select select ->
                     new CompiledCapture.Source.Select(
                             RefCompiler.compile(select.select(), names));

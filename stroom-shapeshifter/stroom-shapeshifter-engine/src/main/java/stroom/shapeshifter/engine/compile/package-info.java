@@ -21,12 +21,17 @@
 /// that needs it, so the hot path has no lookups to do. Compilation is also where a
 /// configuration's errors are found, before any input has been read.
 ///
-/// [Compiler] is the pipeline and the passes are their own classes: `MatchCompiler` interns the
-/// patterns and compiles each template's match; `BodyCompiler` compiles its body against them;
-/// `TemplateUses` collects what each body calls and applies to, for name resolution and the
-/// dispatch lint; `ReferenceCheck` walks every body once for what reads what; `StructureCheck`
-/// judges what an element's body may contain; and the model's `Holder` says which instructions
-/// hold bodies (D47). The result is [stroom.shapeshifter.engine.graph.CompiledProject] (D35).
+/// [Compiler] is the pipeline and the passes are their own classes, each with one job:
+/// `TemplateCompiler` compiles one template at a time; `MatchCompiler` interns the patterns and
+/// compiles each template's match; `BodyCompiler` emits its body against them, registering what
+/// names a template with the `Linker`, which finishes it once every template exists and has
+/// `RecordLevels` plan each level of records; `Interner` is the name table, and `TemplateScope`
+/// what the template compiling reads of its match; `TemplateUses` collects what each body calls
+/// and applies to, which `DispatchChecks` resolves and lints; `ReferenceCheck` walks every body
+/// once for what reads what; and `StructureCheck` judges what an element's body may contain. The
+/// model's `Holder` says which instructions hold bodies (D47), and its `walk` is how a question
+/// that needs nothing around an instruction visits them. The result is
+/// [stroom.shapeshifter.engine.graph.CompiledProject] (D35).
 ///
 /// It uses the model, the graph, `pattern`, the formats' seam, the function contract, the values,
 /// the encodings, `report`'s messages and the regex library; only the root uses it.

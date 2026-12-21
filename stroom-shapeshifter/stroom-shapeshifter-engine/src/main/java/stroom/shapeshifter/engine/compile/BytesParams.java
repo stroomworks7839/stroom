@@ -152,7 +152,7 @@ final class BytesParams {
 
     // The names a body's loops bind, however deep
     private static void loops(final List<OutputNode> body, final Set<String> names) {
-        for (final OutputNode node : body) {
+        OutputNode.walk(body, node -> {
             if (node instanceof final OutputNode.ForEach loop) {
                 if (loop.as() != null) {
                     names.add(loop.as());
@@ -161,12 +161,7 @@ final class BytesParams {
                     names.add(loop.asKey());
                 }
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    loops(inner, names);
-                }
-            }
-        }
+        });
     }
 
     // The parameters a body's calls hand bytes that were not known to be; true where any was found

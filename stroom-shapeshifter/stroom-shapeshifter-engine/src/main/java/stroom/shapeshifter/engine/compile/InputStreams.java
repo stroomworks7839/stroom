@@ -126,7 +126,7 @@ final class InputStreams {
 
     // Each apply-templates of a body that dispatches the input whole, refused
     private void refuse(final Template template, final List<OutputNode> body) {
-        for (final OutputNode node : body) {
+        OutputNode.walk(body, node -> {
             if (node instanceof final OutputNode.ApplyTemplates apply
                 && isInput(template, apply.directive().select())) {
                 final Dispatch dispatch = Dispatch.effective(apply.directive().dispatch(), project);
@@ -141,12 +141,7 @@ final class InputStreams {
                             + " and a limit.");
                 }
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    refuse(template, inner);
-                }
-            }
-        }
+        });
     }
 
     // Whether an expression, read whole in a template, is the input as a stream
@@ -185,16 +180,11 @@ final class InputStreams {
     // The call-templates in a body, any element or branch within it
     private static List<OutputNode.CallTemplate> callsIn(final List<OutputNode> body) {
         final List<OutputNode.CallTemplate> calls = new ArrayList<>();
-        for (final OutputNode node : body) {
+        OutputNode.walk(body, node -> {
             if (node instanceof final OutputNode.CallTemplate call) {
                 calls.add(call);
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    calls.addAll(callsIn(inner));
-                }
-            }
-        }
+        });
         return calls;
     }
 }

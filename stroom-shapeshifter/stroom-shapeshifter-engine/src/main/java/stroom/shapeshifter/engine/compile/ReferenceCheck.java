@@ -160,7 +160,7 @@ final class ReferenceCheck {
     /// The mode of records an apply's select is handed to with no read, where bytes may not go.
     private String handedTo;
 
-    /// The modes whose templates are records (`BodyCompiler.recordModes`).
+    /// The modes whose templates are records.
     private final Set<String> recordModes;
 
     /// The capture whose select is being read, where bytes may be what it captures.
@@ -186,16 +186,24 @@ final class ReferenceCheck {
     /// How many `for-each-group` bodies enclose the node being visited.
     private int groupDepth;
 
+    /// @param project       the configuration
+    /// @param registry      the functions it may call
+    /// @param dispatchReads what each dispatch reads, by the reader's events it selects
+    /// @param bytesParams   which references are bytes, and which parameters are handed them
+    /// @param recordModes   the modes whose templates are records
+    /// @param warnings      where its lints are said
     ReferenceCheck(final Project project,
                    final FunctionRegistry registry,
                    final Reads dispatchReads,
+                   final BytesParams bytesParams,
+                   final Set<String> recordModes,
                    final List<Message> warnings) {
         this.project = project;
         this.registry = registry;
         this.dispatchReads = dispatchReads;
-        this.recordModes = BodyCompiler.recordModes(project);
+        this.recordModes = recordModes;
         this.warnings = warnings;
-        this.bytesParams = BytesParams.of(project, dispatchReads);
+        this.bytesParams = bytesParams;
     }
 
     /// Note that a name is bound: a capture, a variable, a transform's target, a put into a
@@ -409,7 +417,7 @@ final class ReferenceCheck {
                 final String mode = value.directive().mode();
                 final Reads.Read dispatchRead = dispatchReads.of(template, value.directive());
                 bytesOk = !recordModes.contains(mode) || dispatchRead != null;
-                handedTo = bytesOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
+                handedTo = bytesOk ? null : Template.modeName(mode, false);
                 dispatching = dispatchRead == null ? null : dispatchRead.events();
                 read(value.directive().select());
                 dispatching = null;
@@ -788,12 +796,6 @@ final class ReferenceCheck {
         }
     }
 
-    /// Whether an accessor reads bytes: size, slice and bytes (design 50 S11).
-    private static boolean readsBytes(final RefExpression.RefPart.Accessor.Kind kind) {
-        return kind == RefExpression.RefPart.Accessor.Kind.SIZE || kind == RefExpression.RefPart.Accessor.Kind.SLICE
-               || kind == RefExpression.RefPart.Accessor.Kind.BYTES;
-    }
-
     /// What each accessor reads (design 35 §5's table, design 50 S11's).
     private static Declaration.Type[] accepts(final RefExpression.RefPart.Accessor.Kind kind) {
         return switch (kind) {
@@ -816,7 +818,6 @@ final class ReferenceCheck {
             case FIND -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP};
         };
     }
-
 
     /// A binder that produces one value may not name a list (design 35 §5: plain assignment to a
     /// list is a compile error). A list is filled by `append`, by a capture, or by a
@@ -1028,7 +1029,7 @@ final class ReferenceCheck {
             if (part instanceof RefExpression.RefPart.Accessor accessor) {
                 bytesOnly(accessor);
                 // What size, slice and bytes read may be bytes (design 50 S11)
-                bytesOk = readsBytes(accessor.kind());
+                bytesOk = accessor.kind().readsBytes();
                 target(accessor.of(), accessor.kind().spelling() + " reads", accepts(accessor.kind()));
                 bytesOk = false;
                 if (accessor.key() != null) {
@@ -1247,7 +1248,7 @@ final class ReferenceCheck {
                     + " start as 0-based; version 5 reads it as 1-based. Add 1 to each start"
                     + " when bumping the version."));
         }
-        TemplateUses.lintAnyConditions(project, ownless(conditionsReads), ownless(writes), warnings);
+        DispatchChecks.lintAnyConditions(project, ownless(conditionsReads), ownless(writes), warnings);
     }
 
     // The names given less those each template declares in place, a parameter, a loop's `as` or a

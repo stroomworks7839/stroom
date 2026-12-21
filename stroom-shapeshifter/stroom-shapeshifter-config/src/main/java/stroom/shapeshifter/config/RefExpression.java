@@ -202,6 +202,14 @@ public record RefExpression(List<RefPart> parts) {
                 public String spelling() {
                     return name().toLowerCase(java.util.Locale.ROOT);
                 }
+
+                /// Whether the accessor reads its value as bytes (design 50 S11): its size, a slice of
+                /// it, or its bytes.
+                ///
+                /// @return whether it does
+                public boolean readsBytes() {
+                    return this == SIZE || this == SLICE || this == BYTES;
+                }
             }
         }
 

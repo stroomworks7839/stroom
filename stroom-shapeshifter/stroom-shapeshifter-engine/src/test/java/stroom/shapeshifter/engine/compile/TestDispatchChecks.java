@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // The mode name `default` is reserved (design 47 §7.3, ruled 2026-11-19): it is what the
 // templates with no mode are called, so a mode of that name could not be told apart from none.
-class TestTemplateUses {
+class TestDispatchChecks {
 
     private static String project(final String applyMode, final String templateMode) {
         return """

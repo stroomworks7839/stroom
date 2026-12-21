@@ -1151,7 +1151,7 @@ accessibility checks, and the golden fixtures all compile.
   last stage asserts `header_record` says *first only* and `data_record` says nothing.
 
 Story: `TheTemplatesWithNoModeAreCalledDefault`. Unit tests: `ModesTest` for the label and
-the refusal, `TestTemplates` for the limit, and the engine's `TestTemplateUses` for the
+the refusal, `TestTemplates` for the limit, and the engine's `TestDispatchChecks` for the
 compile refusal.
 
 ### 7.10 A second review's findings, fixed — 2026-11-19
@@ -1167,7 +1167,7 @@ fixed. Each of the first four has a unit test that fails without its fix.
 | 4 | A limit of no matches read `· at most 0` | It reads `· never matches` | `TestTemplates.aRowWhoseLimitAllowsNoMatchSaysItNeverMatches` |
 | 5 | A comment still said the templates with no mode are headed unnamed | Says what the code does | — |
 | 6 | H's ruling sat between its two bullets, where Markdown reads it as the first one's | Below both | — |
-| 7 | `refuseReservedMode` walked the templates and then the uses, though each use carries its template | One walk over the uses | `TestTemplateUses` |
+| 7 | `refuseReservedMode` walked the templates and then the uses, though each use carries its template | One walk over the uses | `TestDispatchChecks` |
 | 8 | `Walkthrough.expectLimit` asserted at once, where the panel may still be redrawing after a run | It waits, as `expectTried` does | — |
 | 9, 10 | The engine's new method and test used `/** */` comments, where the guide asks `///` of new code | `///` with its parameter, and `//` on the test | — |
 

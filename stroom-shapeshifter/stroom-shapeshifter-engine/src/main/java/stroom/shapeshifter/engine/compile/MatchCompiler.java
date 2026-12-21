@@ -69,7 +69,7 @@ final class MatchCompiler {
     CompiledMatch compile(final Template template,
                           final Encoding matchEncoding,
                           final Interner names) {
-        names.labels(null);
+        names.scope().labels(null);
         collect(template.body(), template);
         if (template.conditions() != null) {
             collect(template.conditions().let(), template);
@@ -85,7 +85,7 @@ final class MatchCompiler {
     /// `variable`. They are just as capable of being wrong, and finding out at compile time
     /// is the difference between a configuration that is rejected and one that fails on a record.
     private void collect(final List<OutputNode> body, final Template template) {
-        for (final OutputNode node : body) {
+        OutputNode.walk(body, node -> {
             // An instruction with a pattern of its own says so on the model (D47).
             if (node instanceof final OutputNode.Regexed regexed && regexed.isRegex()) {
                 intern(PatternKey.ofValue(regexed.pattern()), template);
@@ -94,7 +94,7 @@ final class MatchCompiler {
                 case final OutputNode.If value -> collect(value.test(), template);
                 case final OutputNode.Choose value -> value.when().forEach(branch -> collect(branch.test(), template));
                 case final OutputNode.Holder ignored -> {
-                    // No condition of its own; its bodies are walked below.
+                    // No condition of its own; the walk goes into its bodies.
                 }
                 case final OutputNode.Binding ignored -> {
                     // No condition.
@@ -103,12 +103,7 @@ final class MatchCompiler {
                     // No condition.
                 }
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> nested : holder.bodies()) {
-                    collect(nested, template);
-                }
-            }
-        }
+        });
     }
 
     /// A body's and a condition's patterns run over resolved values: [PatternKey#ofValue].
@@ -145,7 +140,7 @@ final class MatchCompiler {
             case final MatchExpression.Pattern pattern -> {
                 final PatternCompiler.Compiled compiled = PatternCompiler.compile(pattern.node(), matchEncoding,
                         template.name(), library);
-                names.labels(compiled.labels());
+                names.scope().labels(compiled.labels());
                 yield new CompiledMatch.Pattern(compiled.pattern(), compiled.casts());
             }
             case final MatchExpression.Parts parts -> compileParts(template, parts, matchEncoding, names);
@@ -177,7 +172,7 @@ final class MatchCompiler {
             // Its fields are its labels, and which those are is known only once the body and
             // captures have compiled: finish() completes the match then.
             case final MatchExpression.Path ignored -> {
-                names.openLabels();
+                names.scope().openLabels();
                 yield null;
             }
         };
@@ -194,14 +189,14 @@ final class MatchCompiler {
     /// @return the template's match, finished
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
         if (template.match() instanceof final MatchExpression.Path path) {
-            final List<String> fields = names.labelsNamed();
+            final List<String> fields = names.scope().labelsNamed();
             // The keys a record's members are looked up by, made here once rather than per record.
             final TypedValue[] keys = new TypedValue[fields.size() + 1];
             for (int i = 0; i < fields.size(); i++) {
                 keys[i + 1] = TypedValue.of(fields.get(i));
             }
-            return new CompiledMatch.Path(path.route(), keys, groupNames(fields), names.wholeRead(),
-                    names.imageRead(), names.copies());
+            return new CompiledMatch.Path(path.route(), keys, groupNames(fields), names.scope().wholeRead(),
+                    names.scope().imageRead(), names.scope().copies());
         }
         return compiled;
     }
@@ -279,7 +274,7 @@ final class MatchCompiler {
                 }
             }
         }
-        names.labels(labels);
+        names.scope().labels(labels);
         final String[] groupNames = new String[groups + 1];
         for (final Map.Entry<String, Integer> label : labels.entrySet()) {
             groupNames[label.getValue()] = label.getKey();

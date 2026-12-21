@@ -64,8 +64,8 @@ final class RefCompiler {
             case final RefPart.Capture capture -> {
                 if (capture.varId() == null) {
                     yield new CompiledRef.LocalGroup(capture.label() != null
-                            ? names.group(capture.label())
-                            : names.localGroup(capture.group()));
+                            ? names.scope().group(capture.label())
+                            : names.scope().localGroup(capture.group()));
                 }
                 // A name holds one value, so there is no group to select within it. The group a
                 // reference names is spent when the configuration is compiled — the DS3 migration
@@ -86,9 +86,9 @@ final class RefCompiler {
                 // reads the member it compares too (design 52 G2)
                 final FieldPath path = path(accessor);
                 if (path != null) {
-                    names.readPath(path.group(names), path.keys());
+                    names.scope().readPath(path.group(names), path.keys());
                     for (final List<String> member : path.compared()) {
-                        names.readPath(path.group(names), member);
+                        names.scope().readPath(path.group(names), member);
                     }
                     yield onPath(accessor, names);
                 }
@@ -97,7 +97,7 @@ final class RefCompiler {
             // A function is a compile-time pointer to the frame that answers it (design 35 §6).
             case final RefPart.Counter counter -> {
                 if (counter.counter() == EngineVars.IMAGE) {
-                    names.readImage();
+                    names.scope().readImage();
                 }
                 yield new CompiledRef.Context(counter.counter(), index(counter.matchIndex(), names));
             }
@@ -120,9 +120,9 @@ final class RefCompiler {
         if (path == null) {
             return compile(expression, names);
         }
-        names.dispatchedPath(path.group(names), path.keys(), mode);
+        names.scope().dispatchedPath(path.group(names), path.keys(), mode);
         for (final List<String> member : path.compared()) {
-            names.readPath(path.group(names), member);
+            names.scope().readPath(path.group(names), member);
         }
         return onPath(expression.parts().getFirst(), names);
     }
@@ -176,7 +176,7 @@ final class RefCompiler {
         }
         final RefPart.Capture capture = (RefPart.Capture) part;
         return new CompiledRef.LocalGroup(capture.label() != null
-                ? names.groupOnPath(capture.label())
+                ? names.scope().groupOnPath(capture.label())
                 : capture.group());
     }
 
@@ -185,7 +185,7 @@ final class RefCompiler {
         if (accessor.kind() == RefPart.Accessor.Kind.CHILDREN) {
             // The children of what the template reads come in the order they came, where its reader
             // keeps it (design 52 G3)
-            names.ordered();
+            names.scope().ordered();
         }
         return new CompiledRef.Accessor(accessor.kind(),
                 of,
@@ -194,14 +194,8 @@ final class RefCompiler {
                 accessor.as(),
                 accessor.length() == null ? null : compile(accessor.length(), names),
                 accessor.limit() == null ? -1 : accessor.limit(),
-                readsBytes(accessor.kind()) && names.isBytes(accessor.of()),
+                accessor.kind().readsBytes() && names.scope().isBytes(accessor.of()),
                 accessor.value() == null ? null : compile(accessor.value(), names));
-    }
-
-    /// Whether an accessor asks what bytes answer: size, slice and bytes (design 50 S11).
-    private static boolean readsBytes(final RefPart.Accessor.Kind kind) {
-        return kind == RefPart.Accessor.Kind.SIZE || kind == RefPart.Accessor.Kind.SLICE
-               || kind == RefPart.Accessor.Kind.BYTES;
     }
 
     /// Compile an authored index rule, or null when the reference carries none.
@@ -224,7 +218,7 @@ final class RefCompiler {
 
         // The field's group
         int group(final Interner names) {
-            return label != null ? names.groupOnPath(label) : number;
+            return label != null ? names.scope().groupOnPath(label) : number;
         }
     }
 }

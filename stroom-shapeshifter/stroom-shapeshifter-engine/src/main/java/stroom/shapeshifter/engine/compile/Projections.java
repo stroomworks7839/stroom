@@ -274,8 +274,8 @@ final class Projections {
                 : " as a value");
     }
 
-    // A mode as a message names it
+    // A mode as a message names it within a sentence
     private static String modeName(final String mode) {
-        return mode == null ? "the default mode" : "mode '" + mode + "'";
+        return Template.modeName(mode, false);
     }
 }
