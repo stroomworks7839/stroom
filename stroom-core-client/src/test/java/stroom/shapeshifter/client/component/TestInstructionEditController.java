@@ -83,4 +83,39 @@ class TestInstructionEditController {
         assertThat(InstructionEditController.spellable(new Instruction.Copy(new RefExpression(List.of()))))
                 .isFalse();
     }
+
+    /// A case added to a switch starts empty: it takes no other body, and the default stays the
+    /// default alone (design 59 E1), though a switch's bodies list the default after its cases.
+    @Test
+    void aCaseAddedToASwitchStartsEmptyAndTheDefaultStaysTheDefault() {
+        final List<Instruction> a = List.of(new Instruction.Text("a"));
+        final List<Instruction> b = List.of(new Instruction.Text("b"));
+        final List<Instruction> fallback = List.of(new Instruction.Text("default"));
+        final Instruction.Switch was = new Instruction.Switch(RefExpression.group(1),
+                List.of(new Instruction.SwitchCase("x", a), new Instruction.SwitchCase("y", b)), fallback);
+
+        final List<Instruction.SwitchCase> cases = InstructionEditController.cases("x\ny\nz\n", was);
+
+        assertThat(cases).containsExactly(new Instruction.SwitchCase("x", a), new Instruction.SwitchCase("y", b),
+                new Instruction.SwitchCase("z", List.of()));
+        assertThat(InstructionEditController.cases("\n  w \n", null))
+                .containsExactly(new Instruction.SwitchCase("w", List.of()));
+    }
+
+    /// A case line removed or moved takes no other case's body; one renamed keeps its own (design
+    /// 59 E1, its review).
+    @Test
+    void aCaseKeepsItsBodyByItsValueAndARenamedOneByItsPlace() {
+        final List<Instruction> a = List.of(new Instruction.Text("a"));
+        final List<Instruction> b = List.of(new Instruction.Text("b"));
+        final Instruction.Switch was = new Instruction.Switch(RefExpression.group(1),
+                List.of(new Instruction.SwitchCase("x", a), new Instruction.SwitchCase("y", b)), List.of());
+
+        assertThat(InstructionEditController.cases("y\n", was))
+                .containsExactly(new Instruction.SwitchCase("y", b));
+        assertThat(InstructionEditController.cases("y\nx\n", was))
+                .containsExactly(new Instruction.SwitchCase("y", b), new Instruction.SwitchCase("x", a));
+        assertThat(InstructionEditController.cases("w\ny\n", was))
+                .containsExactly(new Instruction.SwitchCase("w", a), new Instruction.SwitchCase("y", b));
+    }
 }

@@ -491,7 +491,8 @@ public class TemplateStrip extends Component {
         title.setText(titleText);
         chip.setVisible(colour != null);
         if (colour != null) {
-            CssProperties.set(chip.getElement(), "--chip__colour", colour);
+            // Document data, so it reaches CSS only as a colour (design 59 E10)
+            CssProperties.set(chip.getElement(), "--chip__colour", Colours.safe(colour));
         }
         name.setName(nameText);
         mode.setText(modeText);

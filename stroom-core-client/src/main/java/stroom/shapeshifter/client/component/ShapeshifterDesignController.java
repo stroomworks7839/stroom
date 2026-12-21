@@ -653,6 +653,11 @@ public class ShapeshifterDesignController
     }
 
     @Override
+    public String colourOverride(final String templateId) {
+        return colours.get(templateId);
+    }
+
+    @Override
     public String colour(final String templateId) {
         final String override = colours.get(templateId);
         if (override != null) {

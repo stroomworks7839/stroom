@@ -92,7 +92,7 @@ final class RootPlanner {
                 .orElse(null);
         final ApplyDirective directive = source == null
                 ? null
-                : applyDirective(source.template().body());
+                : Instruction.rootDispatch(source.template().body());
         final String mode = directive == null ? null : directive.mode();
         final Dispatch dispatch = Dispatch.effective(
                 directive == null ? null : directive.dispatch(), project);
@@ -392,23 +392,6 @@ final class RootPlanner {
             }
         }
         return false;
-    }
-
-    /// The directive of the first apply-templates in a body, searched top down and inside any
-    /// `element` that encloses it — the same descent the split makes.
-    static ApplyDirective applyDirective(final List<Instruction> body) {
-        for (final Instruction node : body) {
-            if (node instanceof final Instruction.ApplyTemplates apply) {
-                return apply.directive();
-            }
-            if (node instanceof final Instruction.Element element) {
-                final ApplyDirective inside = applyDirective(element.body());
-                if (inside != null) {
-                    return inside;
-                }
-            }
-        }
-        return null;
     }
 
     private static int indexOfApplyOrEnclosingElement(final CompiledOp[] body) {

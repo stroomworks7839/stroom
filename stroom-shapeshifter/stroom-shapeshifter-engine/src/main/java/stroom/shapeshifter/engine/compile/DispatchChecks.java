@@ -216,7 +216,7 @@ final class DispatchChecks {
     private static boolean defaultModeFromTheRoot(final Project project, final Reads reads) {
         for (final Template template : project.templates()) {
             if (template.match() instanceof MatchExpression.Source
-                && (RootPlanner.streamRoot(template, reads) || RootPlanner.applyDirective(template.body()) != null)) {
+                && (RootPlanner.streamRoot(template, reads) || Instruction.rootDispatch(template.body()) != null)) {
                 return false;
             }
         }
@@ -283,7 +283,7 @@ final class DispatchChecks {
                 .filter(template -> template.match() instanceof MatchExpression.Source)
                 .findFirst()
                 .orElse(null);
-        final Instruction.ApplyDirective root = document == null ? null : RootPlanner.applyDirective(document.body());
+        final Instruction.ApplyDirective root = document == null ? null : Instruction.rootDispatch(document.body());
         // With no document template, or none that applies templates, the input goes to the
         // default mode, as the root plan sends it.
         final String rootMode = root == null ? null : root.mode();

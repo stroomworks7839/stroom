@@ -164,4 +164,18 @@ class TestClause {
         assertThat(new Clause("x", Op.EQ, "", null).isBlank()).isFalse();
         assertThat(new Clause("", Op.IS_LAST, "", null).isBlank()).isFalse();
     }
+
+    /// A fractional literal reads back fractional however the platform printed it: GWT prints
+    /// `1.0` as `1` and `1e21` as `1e+21` (design 59 T1).
+    @Test
+    void aFractionalNumberReadsBackFractionalAsEitherPlatformPrintsIt() {
+        for (final String printed : List.of("1", "-3", "1e+21", "1e-7", "1.0", "2.5", "1.0E21", "1.0E-7")) {
+            assertThat(Clause.literal(Clause.fractional(printed))).as(printed)
+                    .isInstanceOf(Literal.Fractional.class);
+        }
+        assertThat(Clause.fractional("1")).isEqualTo("1.0");
+        assertThat(Clause.fractional("1e+21")).isEqualTo("1.0e+21");
+        assertThat(Clause.fractional("2.5")).isEqualTo("2.5");
+        assertThat(((Literal.Fractional) Clause.literal(Clause.fractional("1e+21"))).value()).isEqualTo(1e21);
+    }
 }

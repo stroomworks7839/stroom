@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,6 +45,20 @@ class TestInstructions {
     private static final ShapeshifterFunctions FUNCTIONS = new ShapeshifterFunctions(List.of(
             new ShapeshifterFunctions.Function("add-meta", true),
             new ShapeshifterFunctions.Function("hash", false)));
+
+    /// A call's card names its function and a read's its format (design 59 E16): two calls of
+    /// different functions over the same selects read alike without them.
+    @Test
+    void aCallOrReadCardNamesWhatItCallsOrReads() {
+        assertThat(Instructions.describe(new Call("max", List.of(RefExpression.group(1)), "top")))
+                .isEqualTo("max($1) → top");
+        assertThat(Instructions.describe(new Call("current-user", List.of(), null)))
+                .isEqualTo("current-user()");
+        assertThat(Instructions.describe(new Read("json", List.of(RefExpression.group(0)), "event")))
+                .isEqualTo("json $0 → event");
+        assertThat(Instructions.describe(new Read("csv", List.of(), Map.of("header", "true"), null, "rows")))
+                .isEqualTo("csv (header=true) → rows");
+    }
 
     /// A copy's card says what it copies, the record or a label, as it stood; it is offered among the
     /// output instructions, with a form of its own.

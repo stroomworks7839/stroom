@@ -28,6 +28,7 @@ import stroom.gwt.workbench.framework.client.play.Spy;
 import stroom.gwt.workbench.framework.client.play.TextMatch;
 import stroom.gwt.workbench.framework.client.story.StoryLayout;
 import stroom.gwt.workbench.framework.client.story.StoryRegistry;
+import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import java.util.Arrays;
 import java.util.List;
@@ -199,6 +200,53 @@ public final class ShapeshifterTemplateStories {
                     // The edit button pressed again takes it, as Enter does
                     play.click(play.getByRole("button", ShapeshifterEditorStories.EDIT_TITLE));
                     play.waitFor(() -> play.expect(play.queryByLabelText("Encoding")).toBeNull());
+                    ShapeshifterEditorStories.expectNoProblems(play);
+                })
+                // A colour chosen that is the palette's at the template's place stays chosen: it
+                // was read back as auto, so it moved with the template (design 59 E9). The colour
+                // marked, and the palette greyed under auto, are drawn (E17)
+                .story("AColourChosenStaysChosenWhenItIsThePalettes",
+                        context -> ShapeshifterEditorStories.render(context, false))
+                .withPlay(play -> {
+                    ShapeshifterEditorStories.selectTemplate(play, "pair");
+                    play.click(play.getByRole("button", ShapeshifterEditorStories.EDIT_TITLE));
+                    play.waitFor(() -> play.expect(play.getByLabelText(NAME)).toHaveFocus());
+                    play.expect(play.getByLabelText("Auto")).toBeChecked();
+                    play.expect(play.querySelector(".colour-palette__swatches--auto")).toBeInTheDocument();
+                    play.expect(play.querySelectorAll(".colour-palette__swatch--selected").count()).toBe(1);
+                    // Unticked, auto's colour is the choice, and the palette is live
+                    play.click(play.getByLabelText("Auto"));
+                    play.waitFor(() -> play.expect(play.querySelector(".colour-palette__swatches--auto"))
+                            .toBeNull());
+                    play.expect(play.querySelectorAll(".colour-palette__swatch--selected").count()).toBe(1);
+                    play.click(play.getByRole("button", StroomDom.button("OK")));
+                    play.waitFor(() -> play.expect(play.queryByLabelText("Encoding")).toBeNull());
+                    play.expect(play.getByRole("button", "Save")).not().toHaveAttribute("aria-disabled");
+                    // Opened again, it is still the author's choice
+                    play.click(play.getByRole("button", ShapeshifterEditorStories.EDIT_TITLE));
+                    play.waitFor(() -> play.expect(play.getByLabelText(NAME)).toHaveFocus());
+                    play.expect(play.getByLabelText("Auto")).not().toBeChecked();
+                    play.keyboard("{Escape}");
+                    ShapeshifterEditorStories.expectNoProblems(play);
+                })
+                // A template's colour is document data, and reaches CSS only as a colour: one that is
+                // not is drawn as none, in the panel and the strip alike (design 59 E10)
+                .story("AColourThatIsNotAColourIsNotDrawn", context -> ShapeshifterEditorStories.render(context,
+                        RestFixtures.builder()
+                                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json("{\"type\": \""
+                                        + ShapeshifterDoc.TYPE + "\", \"uuid\": \"ss-strict-kv\","
+                                        + " \"name\": \"Key Value Lines\", \"data\": "
+                                        + ShapeshifterEditorStories.asJsonString(ShapeshifterEditorStories.PROJECT)
+                                        + ", \"colours\": {\"00000000-0000-0000-0000-000000000002\":"
+                                        + " \"url(https://example.invalid/x)\"}}"))
+                                .build()))
+                .withPlay(play -> {
+                    ShapeshifterEditorStories.selectTemplate(play, "pair");
+                    final Query chip = play.querySelector(".template-strip__head .chip");
+                    play.waitFor(() -> play.expect(chip).toBeVisible());
+                    play.expect("the strip's chip is no colour", () -> chip.element().get()
+                            .getAttribute("style").contains("transparent")).toEqual(true);
+                    play.expect(play.querySelectorAll("[style*='url(']").count()).toBe(0);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // A template moved to another mode from its settings is listed under that mode

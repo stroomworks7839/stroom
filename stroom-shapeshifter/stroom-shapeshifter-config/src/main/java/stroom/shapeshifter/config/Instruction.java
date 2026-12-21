@@ -89,6 +89,29 @@ public sealed interface Instruction permits Instruction.Holder, Instruction.Bind
         return false;
     }
 
+    /// The document template's dispatch of the input, as the run finds it: the first
+    /// `apply-templates` at the top of its body, or inside an `element` that encloses it, searched
+    /// top down. One inside any other instruction is not the root's. Its mode is where the input
+    /// goes and its strategy is the root level's (design 59 E3): the engine plans the root by it
+    /// and the editor says it, from this one rule.
+    ///
+    /// @param body the document template's body
+    /// @return its dispatch, or null where it has none, and the input goes to the default mode
+    static ApplyDirective rootDispatch(final List<Instruction> body) {
+        for (final Instruction node : body) {
+            if (node instanceof final ApplyTemplates apply) {
+                return apply.directive();
+            }
+            if (node instanceof final Element element) {
+                final ApplyDirective inside = rootDispatch(element.body());
+                if (inside != null) {
+                    return inside;
+                }
+            }
+        }
+        return null;
+    }
+
     /// An instruction that may bind a name instead of, or as well as, writing (D47). The
     /// transforms bind when named and write when not; a variable always binds. These are the
     /// two value sources that are not collection-shaped (design 35 §4, §5): everything design 16

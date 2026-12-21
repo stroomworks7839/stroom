@@ -81,8 +81,10 @@ public class TemplateRow extends Composite {
         // A section has no swatch, and must not reserve room for one: the chip is what pushed
         // SETTINGS and DATA right of TEMPLATES, which is a plain label (design 44 §5m).
         chip.setVisible(!data.isSection());
-        CssProperties.set(chip.getElement(), "--chip__colour", data.getColour());
-        if ("transparent".equals(data.getColour())) {
+        // A template's colour is document data, so it reaches CSS only as a colour (design 59 E10)
+        final String colour = Colours.safe(data.getColour());
+        CssProperties.set(chip.getElement(), "--chip__colour", colour);
+        if ("transparent".equals(colour)) {
             chip.addStyleName("chip--outline");
         }
         name.setText(data.getName());

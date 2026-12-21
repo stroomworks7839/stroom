@@ -186,6 +186,36 @@ class ModesTest {
         assertThat(Modes.dispatchOf(project, null)).isEqualTo(Dispatch.CLASSIFY);
     }
 
+    @Test
+    void theDefaultGroupDispatchedByTheDocumentHasTheStrategyItsCardSays() {
+        // Design 59 E3: the project's default is strict and the document's card says lexer, which
+        // the run uses; the panel said strict, and so said nothing
+        final Project project = new Project("p", 5,
+                new Project.SourceConfig(20_000, false, "utf-8", Dispatch.STRICT, false, 100_000),
+                List.of(document(List.of(new Element("records", null, false, List.of(apply(null, Dispatch.LEXER))))),
+                        template("a", null, List.of())), null);
+        assertThat(Modes.dispatchOf(project, null)).isEqualTo(Dispatch.LEXER);
+        // Dispatching into a mode instead, the default group is entered by no one, and its own
+        // sites say nothing; the mode's strategy is the card's
+        final Project intoAMode = new Project("p", 5,
+                new Project.SourceConfig(20_000, false, "utf-8", Dispatch.STRICT, false, 100_000),
+                List.of(document(List.of(apply("kv", Dispatch.LEXER))), template("pair", "kv", List.of())), null);
+        assertThat(Modes.dispatchOf(intoAMode, "kv")).isEqualTo(Dispatch.LEXER);
+        assertThat(Modes.dispatchOf(intoAMode, null)).isNull();
+    }
+
+    @Test
+    void theDefaultGroupEnteredByTheRunAndDispatchedByASiteThatDisagreesHasNoOneStrategy() {
+        // Design 59 E3's review: the document's only dispatch is in an `if`, which the run does
+        // not take as the root's, so the run enters the group strictly and the site dispatches
+        // into it by lexer; the panel must not say strict alone
+        final Project project = new Project("p", 5,
+                new Project.SourceConfig(20_000, false, "utf-8", Dispatch.STRICT, false, 100_000),
+                List.of(document(List.of(new If(new Condition.IsFirst(), List.of(apply(null, Dispatch.LEXER))))),
+                        template("a", null, List.of())), null);
+        assertThat(Modes.dispatchOf(project, null)).isNull();
+    }
+
     private static Template document(final List<Instruction> body) {
         return new Template(ProjectText.newId(), "source", null, false, null, null,
                 new MatchExpression.Source(), null, null, null, body, null, false);
@@ -373,7 +403,7 @@ class ModesTest {
     @Test
     void aDocumentThatDispatchesNowhereTheEngineLooksLeavesTheRootsToTheDocument() {
         // The engine takes the root's dispatch from the document's top level or its elements
-        // alone (RootPlanner.applyDirective); without one there, it dispatches the input into the
+        // alone (Instruction.rootDispatch); without one there, it dispatches the input into the
         // templates with no mode, whatever else the document's body holds
         final Template pair = template("pair", null, List.of());
         final Project empty = new Project("p", 5, null, List.of(

@@ -17,6 +17,7 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.alert.client.event.AlertEvent;
+import stroom.shapeshifter.client.model.PairLines;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Declaration.Entry;
@@ -56,11 +57,11 @@ public class DeclarationEditController extends Controller {
         }
         view.setName(declaration.name());
         view.setType(declaration.type());
-        final StringBuilder sb = new StringBuilder();
+        final List<PairLines.Pair> pairs = new ArrayList<>();
         for (final Entry entry : declaration.entries()) {
-            sb.append(entry.from()).append(" = ").append(entry.to()).append('\n');
+            pairs.add(new PairLines.Pair(entry.from(), entry.to()));
         }
-        view.setEntries(sb.toString());
+        view.setEntries(PairLines.print(pairs));
     }
 
     /// The edited declaration, or null after telling the user what is wrong.
@@ -68,15 +69,9 @@ public class DeclarationEditController extends Controller {
         try {
             final List<Entry> entries = new ArrayList<>();
             if (view.getType() == Declaration.Type.MAP) {
-                for (final String line : view.getEntries().split("\n")) {
-                    if (line.trim().isEmpty()) {
-                        continue;
-                    }
-                    final int eq = line.indexOf('=');
-                    if (eq < 0) {
-                        throw new ConfigException("A map entry is 'from = to': " + line);
-                    }
-                    entries.add(new Entry(line.substring(0, eq).trim(), line.substring(eq + 1).trim()));
+                // Spelt exactly as shown, so an entry saved untouched is the entry it was (design 59 E2)
+                for (final PairLines.Pair pair : PairLines.read(view.getEntries(), "A map entry")) {
+                    entries.add(new Entry(pair.from(), pair.to()));
                 }
             }
             return new Declaration(view.getName().trim(), view.getType(), entries);

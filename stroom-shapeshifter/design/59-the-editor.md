@@ -1,8 +1,9 @@
 # Design 59 — The editor: how the Shapeshifter editor is put together, and how it should be
 
 Status: proposed 2026-12-21; §7 ruled 2026-12-21, every question as recommended (ledger
-59/Q1 to Q8); nothing built. Answers design 55 Q9 (a second analysis, of the editor and the wire
-DTOs, after Q6 to Q8 were ruled). Next: T1 to T3, before design 55's hot steps (Q4).
+59/Q1 to Q8); T1 built 2026-12-21 (§6.1). Answers design 55 Q9 (a second analysis, of the
+editor and the wire DTOs, after Q6 to Q8 were ruled). Next: T2 and T3, before design 55's hot
+steps (Q4).
 
 *Five read-only analyses (the editor's model layer; body and instruction editing; the document
 shell, template navigation and run panes; patterns, regex and sample; the wire DTOs and the
@@ -371,6 +372,33 @@ stories in its gate.
 | T8 | The wire tidied: typed vocabulary, one compile result, the dead fields and constructors, the pattern request split | F5, F6, F14, F16, §4.7, §4.9 | medium |
 | T9 | Dead code and names (§4.7, §4.8) | | small |
 | T10 | Sub-packages, if ruled | | high |
+
+### 6.1 T1, as built (2026-12-21)
+
+| | Fix | Proved by |
+|---|---|---|
+| E1 | `InstructionEditController.cases`: a case keeps the body of the case with its value; a line whose old value has gone was renamed and keeps the body at its place; any other line is a new, empty case | `TestInstructionEditController#aCaseAddedToASwitchStartsEmptyAndTheDefaultStaysTheDefault`, `#aCaseKeepsItsBodyByItsValueAndARenamedOneByItsPlace` |
+| E2 | `model.PairLines`: one exact `from = to` spelling for translate's replacements and a map declaration's entries, a `=` in a `from` spelt `\=` | `TestPairLines` (three tests); `WireFormCensusTest` unchanged |
+| E3 | `Instruction.rootDispatch` in config, used by `RootPlanner`, `DispatchChecks` and `Modes` (the two copies gone); `Modes.dispatchOf(project, null)` counts the project's strategy only where the run enters the group itself, beside the group's sites | `ModesTest#theDefaultGroupDispatchedByTheDocumentHasTheStrategyItsCardSays`, `#theDefaultGroupEnteredByTheRunAndDispatchedByASiteThatDisagreesHasNoOneStrategy` |
+| E9 | `ProjectHost.colourOverride`, the choice held, in place of `TemplateStripController.overrideOf`'s inference | story `ShapeshifterTemplate/AColourChosenStaysChosenWhenItIsThePalettes` |
+| E10 | `Colours.safe` at `TemplateRow` and `TemplateStrip` | story `ShapeshifterTemplate/AColourThatIsNotAColourIsNotDrawn` |
+| E16 | `Instructions.describe` names a call's function and a read's format | `TestInstructions#aCallOrReadCardNamesWhatItCallsOrReads` |
+| E17 | `ColourPalette` marks with BEM modifiers (`__swatch--selected`, `__swatches--auto`) that `colour-palette.css` styles | the E9 story |
+| decimal | `Clause.fractional`: GWT prints `1.0` as `1` and `1e21` as `1e+21`, which read back as a whole number and as text | `TestClause#aFractionalNumberReadsBackFractionalAsEitherPlatformPrintsIt`, fed both platforms' spellings |
+
+**Review (read-only, independent), applied:** a key holding `=` was still rewritten (M1: the
+`\=` spelling); two doc comments split from their methods (M2); case bodies followed position,
+so removing or moving a case line moved bodies (M3, older than T1: now by value); the default
+group's strategy ignored a site nested in the document's `if` (L1); stale names of
+`RootPlanner.applyDirective` (L2); a three-way ternary in `describe` (L7, now `subject`).
+**Left, as recorded:** `-0.0` prints `0.0` in GWT and loses its sign, and `NaN` and `Infinity`
+pass through, none of which the form can produce (L4); a translate whose `to` list is shorter
+than its `from` is padded with `""` on an untouched save, the same meaning (L6). **Open, for
+T7:** the E1 and decimal tests prove the helpers, not their wiring (`buildNode` → `cases`,
+`spell` → `fractional`); a switch story, already among §4.4's missing stories, closes it (L5).
+
+Gate: config, engine and client tests; Checkstyle on the three modules and the workbench; all
+354 Shapeshifter stories with the GWT compile, run again after the review's fixes.
 
 ---
 

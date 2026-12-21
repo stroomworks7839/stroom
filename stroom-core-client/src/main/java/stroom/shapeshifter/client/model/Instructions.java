@@ -254,7 +254,7 @@ public final class Instructions {
             final String options = t instanceof final Read read
                     ? readLine(read)
                     : null;
-            return sb + (options == null
+            return subject(t, sb.toString()) + (options == null
                     ? ""
                     : " (" + options + ")") + (t.name() == null
                     ? ""
@@ -265,6 +265,20 @@ public final class Instructions {
         return wire.length() > 80
                 ? wire.substring(0, 77) + "…"
                 : wire;
+    }
+
+    // What a transform works on, as its card says it. A call's function and a read's format are
+    // part of it: without them `call max($1)` and `call min($1)` read alike (design 59 E16)
+    private static String subject(final Transform transform, final String selects) {
+        if (transform instanceof final Call call) {
+            return call.function() + "(" + selects + ")";
+        }
+        if (transform instanceof final Read read) {
+            return selects.isEmpty()
+                    ? read.format()
+                    : read.format() + " " + selects;
+        }
+        return selects;
     }
 
     /// What a `copy`'s field holds (design 52 §10.2): blank for the record, and a label as it is

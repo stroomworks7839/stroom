@@ -29,3 +29,19 @@
 .colour-palette__swatch:hover {
     border-color: var(--row__background-color--hovered);
 }
+
+/* The colour chosen, or the one auto resolves to */
+.colour-palette__swatch--selected,
+.colour-palette__swatch--selected:hover {
+    border-color: var(--text-color);
+}
+
+/* Auto ticked: the swatches show what auto picks and cannot be clicked */
+.colour-palette__swatches--auto .colour-palette__swatch {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.colour-palette__swatches--auto .colour-palette__swatch--selected {
+    opacity: 1;
+}

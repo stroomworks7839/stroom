@@ -43,6 +43,13 @@ public interface ProjectHost {
     /// A template's swatch colour: the author's override, or the palette by position (design 18 §5.6).
     String colour(String templateId);
 
+    /// The colour the author chose for a template, or null where it wears the palette's: the choice
+    /// itself, which a colour equal to the palette's at its position does not tell (design 59 E9).
+    ///
+    /// @param templateId the template
+    /// @return the chosen colour, or null
+    String colourOverride(String templateId);
+
     /// Choose a template's colour, or null for the palette's; presentation, so the run is never stale for it.
     void setColour(String templateId, String colour);
 

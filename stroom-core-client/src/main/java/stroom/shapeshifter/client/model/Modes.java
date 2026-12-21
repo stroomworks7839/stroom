@@ -355,7 +355,7 @@ public final class Modes {
     /// mode's templates, so its own dispatch into its mode is not a site of it. A template called
     /// by name is not dispatched either. The engine dispatches the input into the templates with no
     /// mode unless the document's template dispatches it elsewhere, by an `apply-templates` at its
-    /// top level or inside its elements (`RootPlanner.applyDirective`); where it does so into no
+    /// top level or inside its elements ([Instruction#rootDispatch]); where it does so into no
     /// mode, that dispatch is already one of the sites.
     ///
     /// @param project The project.
@@ -376,24 +376,7 @@ public final class Modes {
     // is no document template, or its body has no dispatch where the engine looks for the root's
     private static boolean documentDispatchesNowhere(final Project project) {
         final Template document = document(project);
-        return document == null || rootDispatch(document.body()) == null;
-    }
-
-    // The document's dispatch as the engine finds it: the first apply-templates at the top of the
-    // body, or inside its elements; one inside any other instruction is not the root's
-    private static ApplyDirective rootDispatch(final List<Instruction> body) {
-        for (final Instruction node : body) {
-            if (node instanceof final ApplyTemplates apply) {
-                return apply.directive();
-            }
-            if (node instanceof final Element element) {
-                final ApplyDirective inside = rootDispatch(element.body());
-                if (inside != null) {
-                    return inside;
-                }
-            }
-        }
-        return null;
+        return document == null || Instruction.rootDispatch(document.body()) == null;
     }
 
     /// The sites that dispatch into a mode, as the strip names them, in the project's order: the
@@ -489,6 +472,10 @@ public final class Modes {
     /// Resolved with [Dispatch#effective(Dispatch, Project)], the engine's own answer, because a
     /// site that names no strategy takes the project's and there should be one reading of that.
     ///
+    /// The templates with no mode are entered by the run itself, with the project's strategy, where
+    /// the document dispatches nowhere ([Instruction#rootDispatch]); where it dispatches, they are
+    /// dispatched into by their sites, as a mode is, and have none if it dispatches elsewhere.
+    ///
     /// Null has two causes and the caller can tell them apart with [#applySiteCount]: no site
     /// dispatches into the mode at all, or several do and they disagree. The corpus has no
     /// example of the second — of 80 modes with a site, six have more than one and none of those
@@ -498,12 +485,13 @@ public final class Modes {
     /// @param mode The mode, or null for the root group.
     /// @return The one strategy its sites use, or null.
     public static Dispatch dispatchOf(final Project project, final String mode) {
-        if (mode == null) {
-            // The root level is not dispatched by a card: the run enters it, with the project's
-            // own setting.
-            return Dispatch.effective(null, project);
-        }
         final Set<Dispatch> found = new HashSet<>();
+        if (mode == null && documentDispatchesNowhere(project)) {
+            // The run enters the default group itself, with the project's own setting, and any
+            // site below dispatches into it too. Where the document dispatches, the group is
+            // dispatched into only by the sites, the document's own among them (design 59 E3)
+            found.add(Dispatch.effective(null, project));
+        }
         for (final Template template : project.templates()) {
             mapApply(template.body(), directive -> {
                 if (Objects.equals(directive.mode(), mode)) {

@@ -21,6 +21,7 @@ import stroom.shapeshifter.client.model.Clause;
 import stroom.shapeshifter.client.model.ControlEscapes;
 import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.client.model.Modes;
+import stroom.shapeshifter.client.model.PairLines;
 import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.SimpleTransforms;
 import stroom.shapeshifter.client.model.SortKey;
@@ -1454,19 +1455,13 @@ public class InstructionEditController extends Controller {
                         ? original
                         : new Choose(List.of(), List.of());
             case "switch": {
-                final List<SwitchCase> cases = new ArrayList<>();
-                int b = 0;
-                for (final String line : v.getMulti().split("\n")) {
-                    if (!line.trim().isEmpty()) {
-                        cases.add(new SwitchCase(line.trim(), body(b++)));
-                    }
-                }
                 final Switch was = original instanceof Switch s
                         ? s
                         : null;
-                return new Switch(ref(v.getField(0), "switch needs a select"), cases, was == null
-                        ? List.of()
-                        : was.defaultBody());
+                return new Switch(ref(v.getField(0), "switch needs a select"), cases(v.getMulti(), was),
+                        was == null
+                                ? List.of()
+                                : was.defaultBody());
             }
             case "variable":
                 return new Variable(required(v.getField(0), "A variable needs a name"), body(0));
@@ -1517,6 +1512,45 @@ public class InstructionEditController extends Controller {
             throw new ConfigException("An if needs a test");
         }
         return condition;
+    }
+
+    /// A switch's cases as the form holds them, one value a line. A case keeps the body of the case
+    /// with its value in the switch being edited, so a line removed or moved takes no other case's
+    /// body; a line whose old value has gone was renamed, and keeps the body at its place. Any
+    /// other line is a new case, and empty: the default is not a case, though `Switch.bodies()`
+    /// lists it after them (design 59 E1).
+    ///
+    /// @param lines the case values, one a line; blank lines are skipped
+    /// @param was   the switch being edited, or null for a new one
+    /// @return the cases
+    static List<SwitchCase> cases(final String lines, final Switch was) {
+        final List<SwitchCase> before = was == null
+                ? List.of()
+                : was.cases();
+        final List<String> values = new ArrayList<>();
+        for (final String line : lines.split("\n")) {
+            if (!line.trim().isEmpty()) {
+                values.add(line.trim());
+            }
+        }
+        final List<SwitchCase> cases = new ArrayList<>();
+        for (int at = 0; at < values.size(); at++) {
+            cases.add(new SwitchCase(values.get(at), keptBody(values.get(at), at, before, values)));
+        }
+        return cases;
+    }
+
+    // The body a case line keeps: its value's, else, renamed, the body of the case at its place
+    private static List<Instruction> keptBody(final String value, final int at, final List<SwitchCase> before,
+                                              final List<String> values) {
+        for (final SwitchCase old : before) {
+            if (old.value().equals(value)) {
+                return old.body();
+            }
+        }
+        return at < before.size() && !values.contains(before.get(at).value())
+                ? before.get(at).body()
+                : List.of();
     }
 
     /// The branch body kept from the node being edited, or empty for a new one.
@@ -1644,23 +1678,21 @@ public class InstructionEditController extends Controller {
     /// @param translate The translate.
     /// @return The lines the form shows.
     public static String replacements(final Translate translate) {
-        final StringBuilder out = new StringBuilder();
+        final List<PairLines.Pair> pairs = new ArrayList<>();
         for (int i = 0; i < translate.from().size(); i++) {
-            if (out.length() > 0) {
-                out.append('\n');
-            }
-            out.append(ControlEscapes.escape(translate.from().get(i)))
-                    .append(" = ")
-                    .append(i < translate.to().size()
-                            ? ControlEscapes.escape(translate.to().get(i))
-                            : "");
+            pairs.add(new PairLines.Pair(translate.from().get(i), i < translate.to().size()
+                    ? translate.to().get(i)
+                    : ""));
         }
-        return out.toString();
+        return PairLines.print(pairs);
     }
 
     /// The form's replacements as the model holds them: two parallel lists, as the engine reads
     /// them. A line with nothing after the `=` deletes its substring, which is what an absent
     /// `to` entry means.
+    ///
+    /// @param text The form's lines.
+    /// @return The `from` list, then the `to` list.
     public static List<List<String>> readReplacements(final String text) {
         final List<String> from = new ArrayList<>();
         final List<String> to = new ArrayList<>();
@@ -1670,37 +1702,13 @@ public class InstructionEditController extends Controller {
 
     private static void readReplacements(final String text, final List<String> from,
                                          final List<String> to) {
-        for (final String raw : text.split("\r?\n", -1)) {
-            if (raw.trim().isEmpty()) {
-                continue;
-            }
-            final int at = raw.indexOf('=');
-            if (at < 0) {
-                throw new ConfigException("A replacement is 'from = to': " + raw.trim());
-            }
-            // Exactly the one space replacements() writes either side of the separator, and no
-            // more: a value that is a space, or ends in one, is a replacement like any other —
-            // `, ` for `,` is the ordinary case — and trimming would delete it silently.
-            from.add(ControlEscapes.unescape(dropOneSpaceBefore(raw.substring(0, at))));
-            to.add(ControlEscapes.unescape(dropOneSpaceAfter(raw.substring(at + 1))));
+        for (final PairLines.Pair pair : PairLines.read(text, "A replacement")) {
+            from.add(pair.from());
+            to.add(pair.to());
         }
         if (from.isEmpty()) {
             throw new ConfigException("A translate needs at least one replacement");
         }
-    }
-
-    /// The text before the separator, less the single space the form writes there.
-    private static String dropOneSpaceBefore(final String text) {
-        return text.endsWith(" ")
-                ? text.substring(0, text.length() - 1)
-                : text;
-    }
-
-    /// The text after the separator, less the single space the form writes there.
-    private static String dropOneSpaceAfter(final String text) {
-        return text.startsWith(" ")
-                ? text.substring(1)
-                : text;
     }
 
     /// A reference, or null for blank — where the model has its own answer for an omission.

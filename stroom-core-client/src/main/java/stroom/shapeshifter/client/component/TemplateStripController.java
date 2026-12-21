@@ -386,7 +386,7 @@ public class TemplateStripController extends Controller {
         }
         final Template written = settings.write(template, view.getNameText(), true);
         return written == null || !written.equals(template)
-               || !Objects.equals(settings.getColour(), overrideOf(template.id()));
+               || !Objects.equals(settings.getColour(), host.colourOverride(template.id()));
     }
 
     private boolean isMatchTyped() {
@@ -462,7 +462,7 @@ public class TemplateStripController extends Controller {
             if (template == null) {
                 return;
             }
-            settings.read(host, template, overrideOf(template.id()));
+            settings.read(host, template, host.colourOverride(template.id()));
             settingsOpen = true;
             view.setSettings(settings);
         }
@@ -638,20 +638,6 @@ public class TemplateStripController extends Controller {
                 host.replace(host.withTemplate(Templates.withMatch(now, match)));
             }
         });
-    }
-
-    // The colour the author chose for a template, or null when it wears the palette's.
-    private String overrideOf(final String id) {
-        final String colour = host.colour(id);
-        final List<Template> templates = host.getProject().templates();
-        for (int i = 0; i < templates.size(); i++) {
-            if (templates.get(i).id().equals(id)) {
-                return colour.equals(Templates.colour(i))
-                        ? null
-                        : colour;
-            }
-        }
-        return colour;
     }
 
     /// What the picked role means, said beside the picker — [MatchRole#note()], except where

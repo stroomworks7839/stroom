@@ -497,6 +497,11 @@ public final class ShapeshifterPaneStories {
         }
 
         @Override
+        public String colourOverride(final String templateId) {
+            return null;
+        }
+
+        @Override
         public void setColour(final String templateId, final String colour) {
             // Nothing here edits.
         }

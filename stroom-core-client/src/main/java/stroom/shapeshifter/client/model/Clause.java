@@ -243,7 +243,7 @@ public final class Clause {
         } else if (literal instanceof Literal.Whole w) {
             return String.valueOf(w.value());
         } else if (literal instanceof Literal.Fractional f) {
-            return String.valueOf(f.value());
+            return fractional(String.valueOf(f.value()));
         } else if (literal instanceof Literal.Truth b) {
             return String.valueOf(b.value());
         }
@@ -298,6 +298,22 @@ public final class Clause {
                 return new Compare(Compare.Op.valueOf(op.name()), new Operand(ref, null, as),
                         new Operand(null, literal(required(value, op.spelling() + " needs a value")), null));
         }
+    }
+
+    /// A fractional number as printed, made to read back as one. The JVM prints `1.0` and
+    /// `1.0E21`; GWT prints JavaScript's `1` and `1e+21`, which [#literal] would read as a whole
+    /// number and as text, so a decimal came back changed after any edit beside it (design 59 T1).
+    ///
+    /// @param printed the number as the platform printed it
+    /// @return it with a fraction, where it had none
+    static String fractional(final String printed) {
+        if (printed.indexOf('.') >= 0 || printed.indexOf('N') >= 0 || printed.indexOf('I') >= 0) {
+            return printed;
+        }
+        final int exponent = Math.max(printed.indexOf('e'), printed.indexOf('E'));
+        return exponent < 0
+                ? printed + ".0"
+                : printed.substring(0, exponent) + ".0" + printed.substring(exponent);
     }
 
     /// The value field's spelling declares the literal's type (design 17 §8): a whole number, a

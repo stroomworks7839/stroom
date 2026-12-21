@@ -91,9 +91,12 @@ public class ColourPalette extends Component {
         final String marked = isAuto
                 ? autoColour
                 : chosen;
-        swatches.setStyleDependentName("off", isAuto);
+        // BEM modifiers with rules of their own; dependent names made `-off` and `-sel`, which no
+        // stylesheet styled, so the marked swatch and the greyed palette never showed (design 59 E17)
+        swatches.setStyleName("colour-palette__swatches--auto", isAuto);
         for (int i = 0; i < labels.size(); i++) {
-            labels.get(i).setStyleDependentName("sel", Objects.equals(Templates.colour(i), marked));
+            labels.get(i).setStyleName("colour-palette__swatch--selected",
+                    Objects.equals(Templates.colour(i), marked));
         }
     }
 }
