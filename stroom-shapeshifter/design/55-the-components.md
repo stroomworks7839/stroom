@@ -2,7 +2,8 @@
 
 Status (design 57, 2026-12-20): partly built; the analysis (§1 to §5, §7) is current, but for
 the cycles §2.3, §2.4 and C2 to C4, C6 and part of C8 describe, which S4 removed (§6.3). Of the plan
-(§6) S1 to S5 are built (S2, S4, S3 and S5 2026-12-21, §6.2 to §6.5), with the step budget
+(§6) S1 to S5 and S9 are built (S2, S4, S3, S5 and S9 2026-12-21, §6.2 to §6.6), and S6 but for
+its `Route` (§6.6), with the step budget
 of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and the rest is not
 built, Q7's key spelling still to be put to the owner.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
@@ -351,16 +352,16 @@ stands apart.
 | C4 | `match` is not a component. (*closed by S4: `Codecs` and `PatternKey` moved out, `BinaryCasts` in, §6.3*) | `Codecs` and `PatternKey` have nothing to do with matching at run time and `exec` uses neither; the code that makes a match from a `CompiledMatch`, and `BinaryCasts`, live in `exec`. | local |
 | C5 | `pipeline` ⇄ `pipeline.function`. | K6. | structural, small |
 | C6 | The format seam is wider than it says, and its name misleads. (*`function` and root edges closed by S4; the name is Q5, §6.3*) | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
-| C7 | Regex internals lean on each other by accident. | `NodeTree`, `PikeVm` and both backtrackers return `PlanRunner.NO_MATCH`; `NodeTree` borrows `Nfa.ANCHOR_*`; `Reverse` asks `NfaCompiler.byteSafe`. Public `BytePattern.analyse`/`ambiguities()` return `internal.Analysis.Violation`. K5. | local |
+| C7 | Regex internals lean on each other by accident. (*closed by S6 and S9, §6.6*) | `NodeTree`, `PikeVm` and both backtrackers return `PlanRunner.NO_MATCH`; `NodeTree` borrows `Nfa.ANCHOR_*`; `Reverse` asks `NfaCompiler.byteSafe`. Public `BytePattern.analyse`/`ambiguities()` return `internal.Analysis.Violation`. K5. | local |
 | C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4; the rest stands, §6.3*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
 
 ### 4.3 Facts with more than one source
 
 | Id | Finding | Evidence | Severity |
 |---|---|---|---|
-| C9 | The regex engine choice is encoded as which fields are null, read in four places. | `BytePattern.compile` (209-268) decides; `ByteMatcher`'s constructor re-derives it through four interlocking booleans; `ByteMatcher.run` dispatches on null machines; `BytePattern.engine()` reads the nulls again and reports the engine that *guarantees* an answer, not the one that runs (an ambiguous pattern says `SIMULATE` while the tree answers). | structural |
+| C9 | The regex engine choice is encoded as which fields are null, read in four places. (*open: S6's `Route` is deferred with the hot steps, §6.6*) | `BytePattern.compile` (209-268) decides; `ByteMatcher`'s constructor re-derives it through four interlocking booleans; `ByteMatcher.run` dispatches on null machines; `BytePattern.engine()` reads the nulls again and reports the engine that *guarantees* an answer, not the one that runs (an ambiguous pattern says `SIMULATE` while the tree answers). | structural |
 | C10 | A pattern's leading anchor and first-byte table are derived independently per artefact. | `Nfa.computeStartAnchor` (closures), `Analysis.startAnchor` (HIR, for the tree), `Plan.leadingAnchor` (peeks `op[0]`); `BytePattern.leadingAnchor()` picks by null-pattern and its javadoc concedes the answers differ (`a?\Ab`). First bytes likewise, with the table-building loop written twice. | structural |
-| C11 | Three hand-kept compile paths in `BytePattern`. | `compile`, `compileForcing`, `compileNfa` each assemble the same facts into a 15-argument constructor (five call sites); the pinned paths hard-code UTF-8, so a pinned engine cannot be differentially tested under RAW or a table encoding. | structural |
+| C11 | Three hand-kept compile paths in `BytePattern`. (*closed by S6, §6.6*) | `compile`, `compileForcing`, `compileNfa` each assemble the same facts into a 15-argument constructor (five call sites); the pinned paths hard-code UTF-8, so a pinned engine cannot be differentially tested under RAW or a table encoding. | structural |
 | C12 | The hit-end fact has three homes in the engine. | The regex's in its matcher; the splitter's in `Level.splitCutShort` (a `boolean[1]`); a sequence's in `Level.partsHitEnd`. `ranOut` reunites them and is right only if read straight after `match`. Sound, but spread over fields 300 lines from their writers. | local |
 | C13 | Compile-time facts computed or spelt twice. (*closed by S5 but for the twice-classified references, §6.5*) | `readsBytes(Accessor.Kind)` in `RefCompiler` and `ReferenceCheck`; `modeName` in `Projections`, `TemplateUses` and `exec.Body`; `BytesParams.of` and `recordModes` each computed twice per compile; references classified once while emitting and again by `ReferenceCheck`. | local |
 | C14 | `exec` reads behaviour from carried model objects. | `Template.ignoreErrors()`, `matchLimits().minMatch()` in `Level`; `ApplyDirective.mode()`, `ignoreErrors()`, `maxDepth()` in `Body`; `project().source().bufferSize()`, `strictValues()`, `maxSequenceEntries()` in `Run` and `Body`. `CompiledTemplate` hoisted the others for this reason (design 29 §3.1). | local |
@@ -388,7 +389,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 | C23 | `Level` (2,455) is eight strategies and five shared services, interleaved. | Strategies: strict/lexer held, strict/lexer windowed, lax (422 lines), any, classify, records (~410). Services every strategy calls: candidate gating, taking a win, reporting, the instrument's frame tree, matching per match kind, binding captures. Strategies never call each other. `processMatch` is at line 305 and the `runBody` it calls at 1711. | structural |
 | C24 | `Body` (2,046) is an interpreter plus all of `apply-templates`. | Interpreter and value production ~480 lines; collection mutation ~255; walking ~375; `apply` in all its forms with `Refusing` ~565, the only part that calls `Level`. | structural |
 | C25 | `compile`'s large classes each mix jobs. (*closed by S5 but for `ReferenceCheck` (Q12), §6.5*) | `BodyCompiler` (1,289): emitter, linker, record-level planner (`recordLevel` alone is 167 lines with nine parallel lists), model analysis. `Interner` (322): 60 lines of name table and the rest mutable per-template scope, under a javadoc that says "a builder and nothing else". `Compiler` (594): about 330 lines are passes, not pipeline. `TemplateUses`: a record with seven unrelated statics. `ReferenceCheck` (1,400): one deliberate walk feeding five judges over 35 fields. | structural, compile-internal |
-| C26 | `regex.internal` is 28 classes in six roles, flat; `NodeTree` (1,288) is four units. | `NodeTree` holds shared types, the machine, a compiler and 16 node classes; it is the only engine whose compiler and executor share a file. `package-info` names "four machines" (there are six executors). | structural |
+| C26 | `regex.internal` is 28 classes in six roles, flat; `NodeTree` (1,288) is four units. (*closed by S9, §6.6*) | `NodeTree` holds shared types, the machine, a compiler and 16 node classes; it is the only engine whose compiler and executor share a file. `package-info` names "four machines" (there are six executors). | structural |
 | C27 | `TypedValue` (1,621) promises a uniform contract that half its variants refuse. | The header says "no switch over the hierarchy remains"; `Stream`, `Events` and the collections throw or answer null from the conversions, inconsistently (a stream asked for text throws, asked for a number answers null), and main code holds about 150 `instanceof`/`case` tests on the variants. Really two families: readable scalars, and holders that can occupy a slot. | structural |
 | C28 | The pipeline's root package is five subsystems, flat, and three classes mix jobs. | 38 classes. `ShapeshifterReader` (780): `XMLReader` adapter, choosing the reading, launching a run, SAX locating, reporting, a re-encoding stream. `LineIndex` (851): index, counting strategies, three stream taps. `XmlRecords` (1,106, `format-xml`): protocol, walk, passing, record and value building, places. `ShapeshifterResourceImpl` holds the editor's logic, against resource → service layering. | structural |
 | C29 | `OutputJson` is two very long functions kept complete by a run-time guard. | A 254-line `readOutput` switch and a 230-line `writeOutput` chain; an instruction omitted from the writer compiles and fails only when written. | local |
@@ -533,10 +534,10 @@ steps do not depend on it unless stated.
 | **S3** Make the documents true; delete dead vocabulary. **Done 2026-12-21** (§6.4) | C31, C37, C38, C39, part of C35 | Rewrite the six `package-info` files (after S4, to state the new order) and the stale javadoc; add the missing header; delete the `multiline` chain, `isOnePass`, `isByteScanSafe()`, `tier()`, `Replacer.pattern()`, the test-only reader constructors; rename `WHERE_LOADED`; state `ByteMatcher`'s deliberate duplication once at its head; rename `*Test` classes to `Test*`. Performance rationale in comments is kept word for word. | Cold. `tier()` and `Replacer.pattern()` have test callers to rewrite. Q4 for the regex public surface. | Functional gate. |
 | **S4** Break the cycles by moving types. **Done 2026-12-21** (§6.3) | C2, C3, C4, C6, part of C8 | `OutputSink` → `output`. `Codecs` → `value`. `Message`, `Instrument`, `TraceRecorder` → `report`. `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` → `pattern`. `BinaryCasts` → `match`. `UNLOCATABLE` declared on `FunctionContext`, `Instrument`'s aliasing it. `RecordFormat.SIGNATURE` to the compiler that uses it and `refuseNamesOf` to the caller holding both registries. Then a layering test in the style of `TestFormatSeam` that reads the engine's class files and fails on any upward reference, so the order in §5.1 is enforced, not described. | No method body changes, so no inlining change is expected (inferred; confirm with S2 and one `PrintInlining` diff). Public API: about 20 import lines in the pipeline, more in tests and xmlbench. `BinaryCasts`, `PatternCompiler` and its `Compiled` record become public. | Functional gate; the new layering test; stage (1). |
 | **S5** `compile`'s classes by job. **Done 2026-12-21** (§6.5) | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
-| **S6** Regex: name the route, one compile path | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
+| **S6** Regex: name the route, one compile path. **Done 2026-12-21 but for the `Route`** (§6.6), which waits with the hot steps | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
 | **S7** The pipeline's packages and its one launcher | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
 | **S8** The readers' shared half | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
-| **S9** Regex internals by role | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
+| **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
 | **S10** `Run` composes; run constants stop travelling | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces nine ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
 | **S11** Split `Level` | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves: none constructs `Level` or `Body`. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
@@ -716,6 +717,80 @@ result is whether any of its puts was new. The model's three new methods have te
 
 **Not done.** `ReferenceCheck`'s judges, as Q12 ruled.
 ---
+
+### 6.6 S9, with S6's cold half, built (2026-12-21)
+
+**S6's cold half.** `BytePattern` has one compile path: the forced engines (`compileForcing`,
+which now takes an `Encoding`) and the normal one go through the same private `compile`, which
+is handed the forced engine or none, and `compileNfa` is gone. `Analysis.Violation` is the public
+`regex.Ambiguity`, and `Analysis.onePassViolations` is `Analysis.ambiguities`. `NO_MATCH` and the
+three `ANCHOR_*` constants left `PlanRunner` and `Nfa` for `internal.Search`; they are
+compile-time constants, which javac copies in, so the move changed no bytecode. The byte-safe
+predicate already had one home, `NfaCompiler.byteSafe`, which only `nfa` uses. `TestDifferential`
+gains `everyEngineAgreesUnderRawAndATableEncoding`: the backtracker, the simulation, the fancy
+backtracker, the tree and, for a one-pass pattern, the scan plan, forced under RAW and a Latin-1
+table, each held to the simulation under the same encoding on inputs with bytes from 0x80 up,
+and to the UTF-8 simulation on ASCII ones; and `aHighByteIsACharacterUnderEveryEngineOnlyInASingleByteEncoding`,
+which fails for an engine lowered for UTF-8 whatever its encoding says. `compileForcing` refuses
+a null engine, as it refuses a null encoding; `TestEncodingSeam` holds both, and the refusals
+under an encoding.
+
+**Not done: the `Route`.** It changes what `ByteMatcher`'s constructor reads and what `engine()`
+reports, the constructor being on every matcher's path, so it waits with the hot steps (S10 to
+S14), on the owner's word. C9 stays open: `engine()` still reports the engine that guarantees an
+answer, and the differential test above asserts the results, not `engine()`, for that reason.
+
+**S9.** The machinery is in five packages by role, as §5.2: `syntax`, `chars`, `plan`, `nfa` and
+`tree`. Three deviations from §5.2's table:
+
+- **`internal` keeps what every engine says alike**: `Search` (the constants above) and the
+  `StepBudget` the tree and the unbounded backtracker share. It uses none of the five.
+- **The assertion kinds are `chars.AssertionKind`**, no longer `Hir.Kind`: the evaluator, in
+  `chars`, reads them, and `chars` may not use `syntax`. The evaluator is `chars.Assertions`
+  (`holds`, `examinesEnd`), out of `Words`, which keeps the word characters and `atBoundary`.
+- **`TestMethodSizes` moved to `tree`**, beside the class it reads; `TestUtf8Conformance` to
+  `chars`. No other test moved.
+
+`NodeTree` (1,299 lines) is three files: `NodeTree` (285: `Compiled`, `Machine`, `Ctx`, `Bailout`
+and the `Node` base), `TreeCompiler` (226, cold) and `Nodes` (861, the fifteen nodes and
+`LOOP_DEPTH_LIMIT`). The javadoc links that crossed engines (`PikeVm#hitEnd`,
+`PlanRunner#NO_MATCH`, `StepBudget`'s to the two engines) were reworded, so no package names
+another even in a comment. What became public to cross a package: `Backrefs` (with `compare` and
+`TRUNCATED`), `StepBudget` and its three methods, `UnicodeClasses` (`byName`, `isPosixName`),
+`CharClass`'s constructor, `Hir.CharClass.of` and `Assertions`' two methods; and, from private to
+package-private by the split, `Nodes.Loop.body`, `Nodes.Ques.body` and `Nodes.Accept`'s
+constructor, which `TreeCompiler` sets and calls. The machinery is not API either way (K5).
+
+**Held by a test.** `TestInternalLayers` reads the module's class files and fails on any
+reference from a package to one beside or above it: `chars` and `internal` at the bottom, then
+`syntax`, then the three engines; and on any class of the machinery that names `BytePattern` or
+`ByteMatcher`, which hold every engine and would be a way round the tiers. It reads the constant
+pool itself, as the engine's `ClassReferences` does, because the engine's test classes are out of
+this module's reach; a class built in the test holds that a string literal spelling a class is
+not a reference and a field's type is. What each package uses of the public package is said in
+its `package-info`, and not tested.
+
+**Bytecode compared, not assumed.** HEAD's module and this one were each compiled and every
+method's instructions compared, with the renames above and package names normalised: 816 methods
+are identical, and four more differ only in `javap`'s column padding; the hot ones among them (`Machine.search`, `cannotStartAt`, `PikeVm`'s and the
+backtrackers' loops, every node's `match`). The rest differ only as intended: `BytePattern`'s
+compile paths, and switch tables whose synthetic names carry the new package. `TestMethodSizes`
+passes unchanged. The `PrintInlining` diff on the tree and Pike rows that the S9 row asks for is
+not run: it waits for the owner's word, as every probe does. The probe scripts kept in
+`/home/dev1/bin` are pinned to earlier commits and to the checkout's old path, so that diff needs
+a script of its own naming `internal.tree.NodeTree$Machine` and `internal.nfa.PikeVm`.
+
+**Review.** An independent review found no behaviour or bytecode change; it confirmed the fold
+path by path, the constants inlined, the hot methods identical and the layering as built. It
+found, and these were fixed: fourteen imports the split left unused (Checkstyle has no rule for
+them); the encoding test, whose inputs were ASCII alone and so could not tell a single-byte
+lowering from UTF-8's, and which left the scan plan out; the string-literal case of the layering
+test, which passed on a class with no string at all; the facade, which no test kept the
+machinery from; `compileForcing(null, ...)`, which had become the normal compile rather than a
+refusal; untrue counts and an untrue member in this section; "violations" left in `analyse`,
+`Analysis` and `PlanCompiler`; `Ambiguity` missing from the public package's shared vocabulary;
+`compile`'s doc still saying only UTF-8 is lowered; a history note in `Search`'s doc; and
+`Assertions`' alignment and missing parameter docs.
 
 ## 7. Left alone
 

@@ -62,4 +62,31 @@ class TestEncodingSeam {
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("encoding");
     }
+
+    @Test
+    void aPinnedEngineIsRefusedUnderAnEncodingAsUnderUtf8() {
+        for (final Encoding encoding : List.of(Encoding.RAW, Encoding.UTF_8)) {
+            assertThatThrownBy(() -> BytePattern.compileForcing(Engine.SCAN_PLAN, "(a|ab)c",
+                    EnumSet.noneOf(Flag.class), encoding))
+                    .as(encoding.toString())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("not one-pass");
+            assertThatThrownBy(() -> BytePattern.compileForcing(Engine.SIMULATE, "(a)\\1",
+                    EnumSet.noneOf(Flag.class), encoding))
+                    .as(encoding.toString())
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        assertThat(BytePattern.compileForcing(Engine.SCAN_PLAN, "a,b", EnumSet.noneOf(Flag.class), Encoding.RAW)
+                .encoding()).isEqualTo(Encoding.RAW);
+    }
+
+    @Test
+    void aNullEngineOrEncodingIsRefusedWhenPinning() {
+        assertThatThrownBy(() -> BytePattern.compileForcing(null, "a", EnumSet.noneOf(Flag.class), Encoding.RAW))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("engine");
+        assertThatThrownBy(() -> BytePattern.compileForcing(Engine.TREE, "a", EnumSet.noneOf(Flag.class), null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("encoding");
+    }
 }

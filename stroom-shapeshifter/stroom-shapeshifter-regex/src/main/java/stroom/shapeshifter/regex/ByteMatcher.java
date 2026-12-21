@@ -16,16 +16,16 @@
 
 package stroom.shapeshifter.regex;
 
-import stroom.shapeshifter.regex.internal.Analysis;
-import stroom.shapeshifter.regex.internal.Backtracker;
-import stroom.shapeshifter.regex.internal.FancyBacktracker;
-import stroom.shapeshifter.regex.internal.Hir;
-import stroom.shapeshifter.regex.internal.NodeTree;
-import stroom.shapeshifter.regex.internal.PikeVm;
-import stroom.shapeshifter.regex.internal.Plan;
-import stroom.shapeshifter.regex.internal.PlanRunner;
-import stroom.shapeshifter.regex.internal.ReverseScanner;
-import stroom.shapeshifter.regex.internal.Utf8;
+import stroom.shapeshifter.regex.internal.chars.AssertionKind;
+import stroom.shapeshifter.regex.internal.chars.Utf8;
+import stroom.shapeshifter.regex.internal.nfa.Backtracker;
+import stroom.shapeshifter.regex.internal.nfa.FancyBacktracker;
+import stroom.shapeshifter.regex.internal.nfa.PikeVm;
+import stroom.shapeshifter.regex.internal.nfa.ReverseScanner;
+import stroom.shapeshifter.regex.internal.plan.Plan;
+import stroom.shapeshifter.regex.internal.plan.PlanRunner;
+import stroom.shapeshifter.regex.internal.syntax.Analysis;
+import stroom.shapeshifter.regex.internal.tree.NodeTree;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -505,7 +505,7 @@ public final class ByteMatcher {
     /// The scan plan's unanchored search: the leftmost start whose attempt succeeds.
     private boolean searchPlan(final int from) {
         final byte[] firstBytes = plan.firstBytes();
-        final Hir.Kind leadingAnchor = plan.leadingAnchor();
+        final AssertionKind leadingAnchor = plan.leadingAnchor();
         // The minimum-length gate earns its keep on short unanchored searches — per-match
         // datetime fell 43% the day it was removed on buffer-CSV evidence alone, a lesson in
         // guarding both suites — and since the dispatcher split it no longer costs CSV its
@@ -517,7 +517,7 @@ public final class ByteMatcher {
                 : Math.min(startLimit, regionTo - planNear);
         // An input-anchored pattern cannot start past the region start, so the scan ends
         // there. Decided once, out here, so the line-anchored scan pays nothing for it.
-        if (leadingAnchor != null && leadingAnchor != Hir.Kind.START_LINE) {
+        if (leadingAnchor != null && leadingAnchor != AssertionKind.START_LINE) {
             lastStart = Math.min(lastStart, regionFrom);
         }
         for (int start = from; start <= lastStart; start++) {
@@ -550,12 +550,12 @@ public final class ByteMatcher {
         return false;
     }
 
-    private boolean isAnchorPosition(final Hir.Kind anchor,
+    private boolean isAnchorPosition(final AssertionKind anchor,
                                      final int start) {
         if (start == regionFrom) {
             return true;
         }
-        return anchor == Hir.Kind.START_LINE
+        return anchor == AssertionKind.START_LINE
                && data[start - 1] == '\n';
     }
 
@@ -567,7 +567,7 @@ public final class ByteMatcher {
     /// 0x80–0xBF, which is the silent unseeding that audit found. What changed is only the
     /// spelling — a guarded static call rather than `pattern.form().splitsCharacter(...)`.
     /// It is the same answer by the sealed set: of the three forms
-    /// [stroom.shapeshifter.regex.internal.ByteForm] permits, the two single-byte ones
+    /// [stroom.shapeshifter.regex.internal.chars.ByteForm] permits, the two single-byte ones
     /// answer `false` unconditionally and the only multi-byte one is UTF-8. A fourth form
     /// would break that equivalence, which is why `TestByteFormInvariant` pins it.
     ///

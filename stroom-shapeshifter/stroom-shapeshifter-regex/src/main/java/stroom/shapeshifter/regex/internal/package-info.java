@@ -14,21 +14,30 @@
  * limitations under the License.
  */
 
-/// The machinery, none of it API: [Parser] and [Lowering] produce [Hir], which compiles to one of
-/// the executable forms, a [Plan] for one-pass patterns, an [Nfa] for the rest, a [NodeTree] for
-/// the fancy tier and the ambiguous patterns it runs first for (D31, D32).
+/// The machinery, none of it API, in five packages by role, and what every engine shares.
 ///
-/// Four machines execute them: [PlanRunner] (a straight-line scan), [PikeVm] (the linear-time
-/// simulation and the guarantee), [Backtracker] (bounded, retired from the default path, kept as
-/// a differential witness) and [FancyBacktracker] (unbounded with a step budget, the tree's
-/// structural fallback). Every engine must give identical answers, which `TestDifferential` and
-/// the corpus suites hold them to, and shared semantics live in one place each: assertions in
-/// [Words], UTF-8 stepping in [Utf8], length and anchor facts in [Analysis].
+/// [stroom.shapeshifter.regex.internal.syntax] reads a pattern or a composition into the HIR and
+/// analyses it; it compiles to one of three engines, each its own package and none using
+/// another: [stroom.shapeshifter.regex.internal.plan], a straight-line scan for one-pass
+/// patterns; [stroom.shapeshifter.regex.internal.nfa], the automaton the linear-time
+/// simulation and both backtrackers run, with the reverse start-finder; and
+/// [stroom.shapeshifter.regex.internal.tree], the node tree, first for fancy and ambiguous
+/// patterns (D31, D32). Beneath them all, [stroom.shapeshifter.regex.internal.chars] holds
+/// characters, encodings and the one evaluation of the zero-width assertions. The engines use
+/// `syntax` and `chars`, `syntax` uses `chars`, and `chars` uses none of them.
 ///
-/// The module's three packages use one another (design 55 K5): this one uses the public
-/// package's flags, encodings and exceptions and lowers the composition layer's matcher tree;
-/// the public package's `BytePattern` and `ByteMatcher` compile and run through this one, and
-/// `BytePattern` compiles a composition's matcher tree; and the composition layer compiles to a
-/// `BytePattern` with the public flags and encodings, and explodes a tree through [Explode].
+/// This package itself holds what the engines say alike, so that none reaches into another for
+/// it: [Search]'s answer for no match and leading-anchor strengths, and the [StepBudget] the
+/// unbounded backtrackers share. It uses none of the five.
+///
+/// Every engine must give identical answers, which `TestDifferential` and the corpus suites
+/// hold them to, under UTF-8, RAW and a table encoding.
+///
+/// The module's three top-level packages use one another (design 55 K5): the machinery uses the
+/// public package's flags, encodings, exceptions and `Ambiguity`, and lowers the composition
+/// layer's matcher tree; the public package's `BytePattern` and `ByteMatcher` compile and run
+/// through the machinery, and `BytePattern` compiles a composition's matcher tree; and the
+/// composition layer compiles to a `BytePattern` with the public flags and encodings, and
+/// explodes a tree through `syntax`'s `Explode`.
 
 package stroom.shapeshifter.regex.internal;

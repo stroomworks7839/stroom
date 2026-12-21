@@ -17,7 +17,7 @@
 package stroom.shapeshifter.regex.comb;
 
 import stroom.shapeshifter.regex.Flag;
-import stroom.shapeshifter.regex.internal.Explode;
+import stroom.shapeshifter.regex.internal.syntax.Explode;
 
 import java.util.EnumSet;
 import java.util.List;

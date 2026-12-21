@@ -27,7 +27,7 @@
 ///
 /// [BytePattern] compiles, [ByteMatcher] matches over byte arrays and slices, complete views
 /// always (D37 retired the streaming surface). This package also holds the vocabulary the
-/// machinery and the composition layer share, [Flag], [Encoding] and the exceptions; the three
+/// machinery and the composition layer share, [Flag], [Encoding], [Ambiguity] and the exceptions; the three
 /// packages use one another, as `internal`'s documentation says. Known behavioural divergences from
 /// `java.util.regex` are pinned in `TestKnownDivergence`, and the module's open issues are in
 /// `ISSUES.md` beside it.

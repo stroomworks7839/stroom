@@ -17,18 +17,21 @@
 package stroom.shapeshifter.regex;
 
 import stroom.shapeshifter.regex.comb.Matcher;
-import stroom.shapeshifter.regex.internal.Analysis;
-import stroom.shapeshifter.regex.internal.ByteForm;
-import stroom.shapeshifter.regex.internal.Hir;
-import stroom.shapeshifter.regex.internal.Lowering;
-import stroom.shapeshifter.regex.internal.Nfa;
-import stroom.shapeshifter.regex.internal.NfaCompiler;
-import stroom.shapeshifter.regex.internal.NodeTree;
-import stroom.shapeshifter.regex.internal.Normalise;
-import stroom.shapeshifter.regex.internal.Parser;
-import stroom.shapeshifter.regex.internal.Plan;
-import stroom.shapeshifter.regex.internal.PlanCompiler;
-import stroom.shapeshifter.regex.internal.Reverse;
+import stroom.shapeshifter.regex.internal.Search;
+import stroom.shapeshifter.regex.internal.chars.AssertionKind;
+import stroom.shapeshifter.regex.internal.chars.ByteForm;
+import stroom.shapeshifter.regex.internal.nfa.Nfa;
+import stroom.shapeshifter.regex.internal.nfa.NfaCompiler;
+import stroom.shapeshifter.regex.internal.nfa.Reverse;
+import stroom.shapeshifter.regex.internal.plan.Plan;
+import stroom.shapeshifter.regex.internal.plan.PlanCompiler;
+import stroom.shapeshifter.regex.internal.syntax.Analysis;
+import stroom.shapeshifter.regex.internal.syntax.Hir;
+import stroom.shapeshifter.regex.internal.syntax.Lowering;
+import stroom.shapeshifter.regex.internal.syntax.Normalise;
+import stroom.shapeshifter.regex.internal.syntax.Parser;
+import stroom.shapeshifter.regex.internal.tree.NodeTree;
+import stroom.shapeshifter.regex.internal.tree.TreeCompiler;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -95,12 +98,12 @@ public final class BytePattern {
 
     /// The reverse start-finding program (§6 Phase 4) — non-null only for an unbounded
     /// END_INPUT-anchored, cleanly-reversible pattern that is not input-anchored at the
-    /// front; see [stroom.shapeshifter.regex.internal.Reverse]. Compiled once, here,
+    /// front; see [stroom.shapeshifter.regex.internal.nfa.Reverse]. Compiled once, here,
     /// so every matcher shares it.
     private final Nfa reverse;
     private final Plan plan;
     private final Nfa nfa;
-    private final List<Analysis.Violation> ambiguities;
+    private final List<Ambiguity> ambiguities;
     private final List<String> warnings;
     private final List<String> groupNames;
 
@@ -134,7 +137,7 @@ public final class BytePattern {
                         final boolean ledBySearchStart,
                         final Plan plan,
                         final Nfa nfa,
-                        final List<Analysis.Violation> ambiguities,
+                        final List<Ambiguity> ambiguities,
                         final List<String> warnings,
                         final List<String> groupNames,
                         final Nfa reverse,
@@ -173,16 +176,16 @@ public final class BytePattern {
     }
 
     /// Compiles for an input encoding (design/19 phase 1; the language spec's §4.0–4.5). The
-    /// sealed [Encoding] hierarchy is the whole set this library can lower — today only
-    /// [Encoding#UTF_8]; the table and RAW shapes arrive with their lowerings, and a
-    /// caller holding a richer encoding vocabulary maps onto this one at the seam.
+    /// sealed [Encoding] hierarchy is the whole set this library can lower — UTF-8, RAW and a
+    /// single-byte table — and a caller holding a richer encoding vocabulary maps onto this one
+    /// at the seam.
     public static BytePattern compile(final String pattern,
                                       final Set<Flag> flags,
                                       final Encoding encoding) {
         Objects.requireNonNull(encoding, "encoding");
         final Parser.Result parsed = Parser.parse(pattern, flags, ByteForm.of(encoding));
         return compile(parsed.root(), parsed.groupCount(), parsed.groupNames(),
-                parsed.warnings(), pattern, flags, encoding);
+                parsed.warnings(), pattern, flags, encoding, null);
     }
 
     /// Compiles a composed matcher.
@@ -204,22 +207,63 @@ public final class BytePattern {
         Objects.requireNonNull(encoding, "encoding");
         final Lowering.Result lowered = Lowering.lower(matcher, library, flags, ByteForm.of(encoding));
         return compile(lowered.root(), lowered.groupCount(), lowered.groupNames(),
-                lowered.warnings(), describe(matcher), flags, encoding);
+                lowered.warnings(), describe(matcher), flags, encoding, null);
     }
 
+    /// The one compile path: every factory, forced or not, ends here.
+    ///
+    /// Unforced, the compiler chooses: a fancy pattern runs on the tree, with the unbounded
+    /// backtracker beneath it; a one-pass pattern compiles to a scan plan; anything else to the
+    /// automaton, with the tree taking the searches its budget refuses (D31, D32). Forced, it
+    /// builds the one machine named: the tree alone, or the automaton for the flat engines.
     private static BytePattern compile(final Hir parsed,
                                        final int groupCount,
                                        final List<String> groupNames,
                                        final List<String> parseWarnings,
                                        final String description,
                                        final Set<Flag> flags,
-                                       final Encoding encoding) {
+                                       final Encoding encoding,
+                                       final Engine forced) {
         // Factoring shared prefixes out of alternations makes patterns like (GET|POST|PUT)
         // decidable one byte at a time, so they reach tier 0 instead of the NFA.
         final Hir root = Normalise.normalise(parsed, ByteForm.of(encoding));
         final Set<Flag> copy = copyFlags(flags);
         final TrailingAnchor trailingAnchor = trailing(root);
         final int maxLength = Analysis.byteLength(root)[1];
+        final List<String> warnings = merged(parseWarnings, root);
+
+        if (forced == Engine.TREE) {
+            final NodeTree.Compiled tree = TreeCompiler.compile(root, groupCount, description, encoding);
+            final boolean movesWithSearchStart = Analysis.anchorsToSearchStart(root);
+            return new BytePattern(description, copy, encoding, trailingAnchor,
+                    maxLength, movesWithSearchStart, Analysis.leadsWithSearchStart(root), null, null,
+                    List.of(), warnings, groupNames,
+                    reverseProgram(root, trailingAnchor, maxLength,
+                            tree.startAnchor() == Search.ANCHOR_INPUT, movesWithSearchStart,
+                            description, encoding),
+                    forced, tree);
+        }
+        if (forced != null) {
+            // A flat engine: the automaton, which the simulation and both backtrackers run
+            final Nfa nfa = NfaCompiler.compile(root, groupCount, description, encoding);
+            if (forced != Engine.FANCY && nfa.fancy()) {
+                throw new IllegalArgumentException(
+                        "the pattern needs the unbounded backtracker, which cannot be overridden: "
+                        + description);
+            }
+            // Only a fancy pattern can carry \G, so only a fancy one pays for the walk.
+            final boolean movesWithSearchStart = nfa.fancy() && Analysis.anchorsToSearchStart(root);
+            return new BytePattern(description, copy, encoding, trailingAnchor,
+                    maxLength, movesWithSearchStart,
+                    movesWithSearchStart && Analysis.leadsWithSearchStart(root), null, nfa,
+                    Analysis.ambiguities(root), warnings, groupNames,
+                    nfa.fancy()
+                            ? null
+                            : reverseProgram(root, trailingAnchor, maxLength,
+                                    nfa.startAnchor() == Search.ANCHOR_INPUT, false,
+                                    description, encoding),
+                    forced, null);
+        }
 
         // A pattern using a construct outside the regular subset — a backreference, lookaround,
         // an atomic group, \G — can only run on the unbounded backtracker, so neither the
@@ -232,25 +276,24 @@ public final class BytePattern {
             // as the structural fallback when recursion depth gives out.
             return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
                     Analysis.anchorsToSearchStart(root), Analysis.leadsWithSearchStart(root), null, nfa,
-                    List.of(), merged(parseWarnings, root), groupNames, null, null,
-                    NodeTree.compile(
+                    List.of(), warnings, groupNames, null, null,
+                    TreeCompiler.compile(
                             root, groupCount, description, encoding));
         }
 
         // A one-pass pattern can be decided by looking at one upcoming byte, so it compiles to a
         // scan plan with no automaton. Anything else needs the NFA simulation.
-        final List<String> warnings = merged(parseWarnings, root);
-        final List<Analysis.Violation> violations = Analysis.onePassViolations(root);
-        if (violations.isEmpty()) {
+        final List<Ambiguity> ambiguities = Analysis.ambiguities(root);
+        if (ambiguities.isEmpty()) {
             final Plan plan = PlanCompiler.compile(root, groupCount, description,
                     encoding);
             // \G forces the fancy path above (Analysis.fancy owns that classification),
             // so the search-start fact is false here by construction — the walk is skipped.
             return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
                     false, false, plan, null,
-                    violations, warnings, groupNames,
+                    ambiguities, warnings, groupNames,
                     reverseProgram(root, trailingAnchor, maxLength,
-                            plan.leadingAnchor() == Hir.Kind.START_INPUT, false,
+                            plan.leadingAnchor() == AssertionKind.START_INPUT, false,
                             description, encoding),
                     null, null);
         }
@@ -259,11 +302,11 @@ public final class BytePattern {
         // backtracker's budget refuses, with the simulation as the linear-time fallback (D31).
         return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
                 false, false, null, nfa,
-                violations, warnings, groupNames,
+                ambiguities, warnings, groupNames,
                 reverseProgram(root, trailingAnchor, maxLength,
-                        nfa.startAnchor() == Nfa.ANCHOR_INPUT, false,
+                        nfa.startAnchor() == Search.ANCHOR_INPUT, false,
                         description, encoding),
-                null, NodeTree.compile(
+                null, TreeCompiler.compile(
                         root, groupCount, description, encoding));
     }
 
@@ -303,42 +346,37 @@ public final class BytePattern {
     public static BytePattern compileForcing(final Engine engine,
                                              final String pattern,
                                              final Set<Flag> flags) {
+        return compileForcing(engine, pattern, flags, Encoding.UTF_8);
+    }
+
+    /// Compiles for a named engine and an input encoding, so that every engine can be compared
+    /// with the others under each encoding the library lowers for, as [#compileForcing(Engine,
+    /// String, Set)] compares them under UTF-8.
+    ///
+    /// @param engine   the engine every search must use
+    /// @param pattern  the pattern
+    /// @param flags    its flags
+    /// @param encoding the encoding the input is in
+    /// @return the pattern, compiled for that engine alone
+    /// @throws IllegalArgumentException if the engine cannot run the pattern, as
+    ///                                  [#compileForcing(Engine, String, Set)] says
+    public static BytePattern compileForcing(final Engine engine,
+                                             final String pattern,
+                                             final Set<Flag> flags,
+                                             final Encoding encoding) {
+        Objects.requireNonNull(engine, "engine");
+        Objects.requireNonNull(encoding, "encoding");
         if (engine == Engine.SCAN_PLAN) {
-            final BytePattern compiled = compile(pattern, flags);
+            final BytePattern compiled = compile(pattern, flags, encoding);
             if (compiled.engine() != Engine.SCAN_PLAN) {
                 throw new IllegalArgumentException(
                         "pattern is not one-pass, so it cannot run as a scan plan: " + pattern);
             }
             return compiled;
         }
-        if (engine == Engine.TREE) {
-            final Parser.Result parsed = Parser.parse(pattern, flags);
-            final Hir root = Normalise.normalise(parsed.root(), ByteForm.UTF8);
-            final NodeTree.Compiled tree =
-                    NodeTree.compile(
-                            root, parsed.groupCount(), pattern, Encoding.UTF_8);
-            final TrailingAnchor trailingAnchor = trailing(root);
-            final int maxLength = Analysis.byteLength(root)[1];
-            final boolean movesWithSearchStart = Analysis.anchorsToSearchStart(root);
-            return new BytePattern(pattern, copyFlags(flags), Encoding.UTF_8, trailingAnchor,
-                    maxLength, movesWithSearchStart, Analysis.leadsWithSearchStart(root), null, null,
-                    List.of(), merged(parsed.warnings(), root), parsed.groupNames(),
-                    reverseProgram(root, trailingAnchor, maxLength,
-                            tree.startAnchor() == Nfa.ANCHOR_INPUT, movesWithSearchStart,
-                            pattern, Encoding.UTF_8),
-                    engine, tree);
-        }
-        final BytePattern compiled = compileNfa(pattern, flags);
-        if (engine != Engine.FANCY && compiled.nfa.fancy()) {
-            throw new IllegalArgumentException(
-                    "the pattern needs the unbounded backtracker, which cannot be overridden: "
-                    + pattern);
-        }
-        return new BytePattern(compiled.pattern, compiled.flags, compiled.encoding,
-                compiled.trailingAnchor,
-                compiled.maxLength, compiled.anchorsToSearchStart, compiled.ledBySearchStart, null, compiled.nfa,
-                compiled.ambiguities, compiled.warnings, compiled.groupNames,
-                compiled.reverse, engine, null);
+        final Parser.Result parsed = Parser.parse(pattern, flags, ByteForm.of(encoding));
+        return compile(parsed.root(), parsed.groupCount(), parsed.groupNames(),
+                parsed.warnings(), pattern, flags, encoding, engine);
     }
 
     /// The engine every search must use, or null to run the machines in their normal order.
@@ -350,36 +388,6 @@ public final class BytePattern {
     /// [Engine#TREE] was forced — or null for a one-pass pattern or another forced engine.
     NodeTree.Compiled tree() {
         return tree;
-    }
-
-    private static BytePattern compileNfa(final String pattern, final Set<Flag> flags) {
-        final Parser.Result parsed = Parser.parse(pattern, flags);
-        final Hir root = Normalise.normalise(parsed.root(), ByteForm.UTF8);
-        final Nfa nfa = NfaCompiler.compile(root, parsed.groupCount(), pattern,
-                Encoding.UTF_8);
-        final TrailingAnchor trailingAnchor = trailing(root);
-        final int maxLength = Analysis.byteLength(root)[1];
-        // Only a fancy pattern can carry \G, so only a fancy one pays for the walk.
-        final boolean movesWithSearchStart = nfa.fancy() && Analysis.anchorsToSearchStart(root);
-        return new BytePattern(pattern,
-                copyFlags(flags),
-                Encoding.UTF_8,
-                trailingAnchor,
-                maxLength,
-                movesWithSearchStart,
-                movesWithSearchStart && Analysis.leadsWithSearchStart(root),
-                null,
-                nfa,
-                Analysis.onePassViolations(root),
-                merged(parsed.warnings(), root),
-                parsed.groupNames(),
-                nfa.fancy()
-                        ? null
-                        : reverseProgram(root, trailingAnchor, maxLength,
-                                nfa.startAnchor() == Nfa.ANCHOR_INPUT, false,
-                                pattern, Encoding.UTF_8),
-                null,
-                null);
     }
 
     /// The parse's own warnings ahead of the analysis's — one list on the compiled pattern.
@@ -402,13 +410,13 @@ public final class BytePattern {
     /// Reports why a pattern is ambiguous, without compiling it.
     ///
     /// This is the compiler's tier-selection analysis exposed as an authoring diagnostic: the
-    /// violations name the construct and the bytes on which it is ambiguous, which frequently
+    /// ambiguities name the construct and the bytes on which it is ambiguous, which frequently
     /// reveals a mistake rather than a deliberate choice — an unescaped `.` being the
     /// common one.
     ///
-    /// @return the violations, empty if the pattern is one-pass.
-    public static List<Analysis.Violation> analyse(final String pattern, final Set<Flag> flags) {
-        return Analysis.onePassViolations(Normalise.normalise(Parser.parse(pattern, flags).root(), ByteForm.UTF8));
+    /// @return the ambiguities, empty if the pattern is one-pass.
+    public static List<Ambiguity> analyse(final String pattern, final Set<Flag> flags) {
+        return Analysis.ambiguities(Normalise.normalise(Parser.parse(pattern, flags).root(), ByteForm.UTF8));
     }
 
     public ByteMatcher matcher() {
@@ -433,16 +441,16 @@ public final class BytePattern {
         } else if (tree != null) {
             anchor = tree.startAnchor();
         } else if (plan != null) {
-            final Hir.Kind kind = plan.leadingAnchor();
+            final AssertionKind kind = plan.leadingAnchor();
             return kind == null
                     ? LeadingAnchor.NONE
-                    : kind == Hir.Kind.START_LINE ? LeadingAnchor.LINE : LeadingAnchor.INPUT;
+                    : kind == AssertionKind.START_LINE ? LeadingAnchor.LINE : LeadingAnchor.INPUT;
         } else {
             return LeadingAnchor.NONE;
         }
-        return anchor == Nfa.ANCHOR_INPUT
+        return anchor == Search.ANCHOR_INPUT
                 ? LeadingAnchor.INPUT
-                : anchor == Nfa.ANCHOR_LINE ? LeadingAnchor.LINE : LeadingAnchor.NONE;
+                : anchor == Search.ANCHOR_LINE ? LeadingAnchor.LINE : LeadingAnchor.NONE;
     }
 
     /// The trailing anchor the parser found — the mirror of [#leadingAnchor()], computed
@@ -493,10 +501,10 @@ public final class BytePattern {
     }
 
     private static TrailingAnchor trailing(final Hir root) {
-        final Hir.Kind kind = Analysis.trailingAnchor(root);
+        final AssertionKind kind = Analysis.trailingAnchor(root);
         return kind == null
                 ? TrailingAnchor.NONE
-                : kind == Hir.Kind.END_LINE ? TrailingAnchor.LINE : TrailingAnchor.INPUT;
+                : kind == AssertionKind.END_LINE ? TrailingAnchor.LINE : TrailingAnchor.INPUT;
     }
 
     public String pattern() {
@@ -550,12 +558,12 @@ public final class BytePattern {
     ///
     /// Worth surfacing to authors: an ambiguity is frequently a mistake rather than an intent —
     /// an unescaped `.` being the common one.
-    public List<Analysis.Violation> ambiguities() {
+    public List<Ambiguity> ambiguities() {
         return List.copyOf(ambiguities);
     }
 
     /// Constructs that compiled but are not worth relying on — see
-    /// [Analysis#warnings(stroom.shapeshifter.regex.internal.Hir)]. Collected rather than
+    /// [Analysis#warnings(stroom.shapeshifter.regex.internal.syntax.Hir)]. Collected rather than
     /// logged, so a host can surface them where an author will see them.
     public List<String> warnings() {
         return List.copyOf(warnings);

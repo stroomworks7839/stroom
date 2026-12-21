@@ -1,6 +1,6 @@
 package stroom.shapeshifter.regex;
 
-import stroom.shapeshifter.regex.internal.ByteForm;
+import stroom.shapeshifter.regex.internal.chars.ByteForm;
 
 import org.junit.jupiter.api.Test;
 

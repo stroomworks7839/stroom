@@ -18,7 +18,7 @@ package stroom.shapeshifter.regex.internal;
 
 import stroom.shapeshifter.regex.MatchLimitException;
 
-/// The step budget the unbounded backtracking engines ([NodeTree], [FancyBacktracker]) share.
+/// The step budget the unbounded backtracking engines (the tree and the unbounded backtracker) share.
 ///
 /// Two limits, both in steps. Each start position's attempt has [#PER_START], so one
 /// catastrophic attempt stops in tens of milliseconds. The search as a whole has [#forSearch], which
@@ -32,7 +32,7 @@ import stroom.shapeshifter.regex.MatchLimitException;
 /// search: what it gives up on the simulation answers in linear time, so giving up early costs
 /// only the rerun, where a budget growing with the region would spend up to 256 tree steps a
 /// byte before handing over.
-final class StepBudget {
+public final class StepBudget {
 
     /// Steps one start position's attempt may take. At the ~50 ns a step the engines measure,
     /// a pathological attempt is stopped in some tens of milliseconds; fancy-regex ships the
@@ -51,7 +51,7 @@ final class StepBudget {
     /// @param to        the region's end.
     /// @param fallsBack whether the simulation answers if the search gives up.
     /// @return the search's budget.
-    static long forSearch(final int start, final int to, final boolean fallsBack) {
+    public static long forSearch(final int start, final int to, final boolean fallsBack) {
         return fallsBack
                 ? PER_START
                 : PER_START + PER_BYTE * Math.max(0, to - start);
@@ -61,14 +61,14 @@ final class StepBudget {
     ///
     /// @param left the steps the search has left.
     /// @return the attempt's budget.
-    static long forAttempt(final long left) {
+    public static long forAttempt(final long left) {
         return Math.min(PER_START, left);
     }
 
     /// The exception for a budget run out; one message, wherever the budget was charged.
     ///
     /// @return the exception to throw.
-    static MatchLimitException exceeded() {
+    public static MatchLimitException exceeded() {
         return new MatchLimitException(
                 "the search took more than " + PER_START + " steps at one position, or more in all "
                 + "than " + PER_START + " and " + PER_BYTE + " more for each byte searched, which only a "

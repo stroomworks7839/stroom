@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -62,6 +63,13 @@ class TestDifferential {
             "[a-z]+=[^,]+",
             "hello",
             "^(a|bb|ccc)$");
+
+    // The engines a pattern can be pinned to whatever its shape; the scan plan needs one-pass
+    private static final List<Engine> PINNED_ENGINES = List.of(Engine.BACKTRACK, Engine.SIMULATE, Engine.FANCY,
+            Engine.TREE);
+
+    private static final List<Encoding> SINGLE_BYTE_ENCODINGS = List.of(Encoding.RAW,
+            new Encoding.Table("latin1", identity()));
 
     private static final List<String> INPUTS = List.of(
             "",
@@ -342,6 +350,51 @@ class TestDifferential {
         }
     }
 
+    /// The same agreement under the single-byte encodings, RAW and a table, which pinning an engine
+    /// for an encoding makes possible. Each engine is lowered for the encoding, so the inputs carry
+    /// bytes from 0x80 up, which read differently from UTF-8 there: every engine, the scan plan
+    /// where the pattern is one-pass, is held to the simulation under the same encoding. On an
+    /// ASCII input each is also held to its UTF-8 compiling, which reads it the same.
+    @ParameterizedTest
+    @ValueSource(ints = {41, 42})
+    void everyEngineAgreesUnderRawAndATableEncoding(final int seed) {
+        final Random random = new Random(seed);
+        for (final String pattern : SHARED_PATTERNS) {
+            final BytePattern utf8 = BytePattern.compileForcing(Engine.SIMULATE, pattern, Set.of());
+            for (final Encoding encoding : SINGLE_BYTE_ENCODINGS) {
+                final BytePattern reference = BytePattern.compileForcing(Engine.SIMULATE, pattern, Set.of(),
+                        encoding);
+                final List<BytePattern> pinned = pinnedEngines(pattern, encoding);
+                for (int i = 0; i < 50; i++) {
+                    final String ascii = randomAscii(random);
+                    final byte[] highBytes = randomHighBytes(random);
+                    for (final BytePattern compiled : pinned) {
+                        final String label = pattern + " (" + compiled.forced() + ", " + encoding + ")";
+                        assertSameResult(utf8, compiled, label, ascii);
+                        assertSameResult(reference, compiled, label, highBytes);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A byte from 0x80 up is a character under RAW and a table, and no character in UTF-8 (D38), so
+    /// an engine lowered for UTF-8 whatever its encoding says fails here, as it would not on ASCII.
+    @Test
+    void aHighByteIsACharacterUnderEveryEngineOnlyInASingleByteEncoding() {
+        final byte[] data = {(byte) 0xE9, (byte) 0xFF};
+        for (final Encoding encoding : SINGLE_BYTE_ENCODINGS) {
+            for (final BytePattern compiled : pinnedEngines("^[^,]+$", encoding)) {
+                assertThat(compiled.matcher().find(data)).as("%s under %s", compiled.forced(), encoding)
+                        .isTrue();
+            }
+        }
+        for (final Engine engine : PINNED_ENGINES) {
+            assertThat(BytePattern.compileForcing(engine, "^[^,]+$", Set.of()).matcher().find(data))
+                    .as("%s under UTF-8", engine).isFalse();
+        }
+    }
+
     /// The same, over the deliberately ambiguous patterns, which no scan plan can run.
     @Test
     void bothAutomatonEnginesAgreeOnAmbiguousPatterns() {
@@ -503,6 +556,61 @@ class TestDifferential {
         }
     }
 
+    // Each pinned engine for an encoding, and the scan plan where the pattern is one-pass
+    private static List<BytePattern> pinnedEngines(final String pattern, final Encoding encoding) {
+        final List<BytePattern> pinned = new ArrayList<>();
+        for (final Engine engine : PINNED_ENGINES) {
+            final BytePattern compiled = BytePattern.compileForcing(engine, pattern, Set.of(), encoding);
+            assertThat(compiled.encoding()).isEqualTo(encoding);
+            pinned.add(compiled);
+        }
+        final BytePattern normal = BytePattern.compile(pattern, Set.of(), encoding);
+        if (normal.engine() == Engine.SCAN_PLAN) {
+            pinned.add(BytePattern.compileForcing(Engine.SCAN_PLAN, pattern, Set.of(), encoding));
+        }
+        return pinned;
+    }
+
+    private static void assertSameResult(final BytePattern a,
+                                         final BytePattern b,
+                                         final String pattern,
+                                         final byte[] data) {
+        final ByteMatcher first = a.matcher();
+        final ByteMatcher second = b.matcher();
+        final String context = "pattern=" + pattern + " input=" + HexFormat.of().formatHex(data);
+
+        final boolean firstMatched = first.find(data);
+        assertThat(second.find(data)).as("agreement on match: %s", context).isEqualTo(firstMatched);
+        if (!firstMatched) {
+            return;
+        }
+        assertThat(second.start()).as("agreement on start: %s", context).isEqualTo(first.start());
+        assertThat(second.end()).as("agreement on end: %s", context).isEqualTo(first.end());
+        for (int group = 1; group <= a.groupCount(); group++) {
+            assertThat(second.matchedGroup(group)).as("agreement on group %d participation: %s", group, context)
+                    .isEqualTo(first.matchedGroup(group));
+            if (first.matchedGroup(group)) {
+                assertThat(second.start(group)).as("agreement on group %d start: %s", group, context)
+                        .isEqualTo(first.start(group));
+                assertThat(second.end(group)).as("agreement on group %d end: %s", group, context)
+                        .isEqualTo(first.end(group));
+            }
+        }
+    }
+
+    // The ASCII alphabet with bytes from 0x80 up among it, which no UTF-8 reading would give
+    private static byte[] randomHighBytes(final Random random) {
+        final byte[] alphabet = "abcxyz01, []-=\n\tERINFO/".getBytes(StandardCharsets.US_ASCII);
+        final byte[] high = {(byte) 0x80, (byte) 0xA0, (byte) 0xC3, (byte) 0xE9, (byte) 0xFF};
+        final byte[] data = new byte[random.nextInt(24)];
+        for (int i = 0; i < data.length; i++) {
+            data[i] = random.nextInt(3) == 0
+                    ? high[random.nextInt(high.length)]
+                    : alphabet[random.nextInt(alphabet.length)];
+        }
+        return data;
+    }
+
     private static String randomUnicode(final Random random) {
         // Deliberately mixes byte lengths so boundaries between them are exercised.
         final String[] alphabet = {
@@ -528,6 +636,14 @@ class TestDifferential {
             sb.append(alphabet[random.nextInt(alphabet.length)]);
         }
         return sb.toString();
+    }
+
+    private static int[] identity() {
+        final int[] map = new int[256];
+        for (int b = 0; b < map.length; b++) {
+            map[b] = b;
+        }
+        return map;
     }
 
     private static String quote(final String input) {
