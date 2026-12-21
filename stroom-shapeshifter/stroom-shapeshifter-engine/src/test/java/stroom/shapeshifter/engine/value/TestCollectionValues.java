@@ -76,21 +76,28 @@ class TestCollectionValues {
         assertThat(list.get(39)).isEqualTo(new TypedValue.Integer(39));
     }
 
+    /// A holder refuses every conversion by throwing, never by answering null (55/C27): a
+    /// collection read as a number fails where it is read, rather than passing on as absent.
     @Test
-    void collectionsHaveNoTextOrNumericForm() {
-        final TypedValue.List list = new TypedValue.List();
-        assertThat(list.isEmpty()).isTrue();
-        assertThatThrownBy(list::asString).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("list");
-        assertThatThrownBy(list::asBytes).isInstanceOf(IllegalStateException.class);
-        assertThat(list.asNumber()).isNull();
-        assertThat(list.asInteger()).isNull();
-        assertThat(list.asBoolean()).isNull();
+    void collectionsRefuseEveryConversion() {
+        for (final TypedValue.Collection collection
+                : java.util.List.of(new TypedValue.List(), new TypedValue.Map(), new TypedValue.Set())) {
+            assertThat(collection.isEmpty()).isTrue();
+            assertThatThrownBy(collection::asString).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("A " + collection.kind() + " has no text form; read an entry");
+            assertThatThrownBy(collection::asBytes).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("A " + collection.kind() + " has no byte form; read an entry");
+            assertThatThrownBy(collection::asNumber).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("A " + collection.kind() + " has no number form; read an entry");
+            assertThatThrownBy(collection::asInteger).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("A " + collection.kind() + " has no integer form; read an entry");
+            assertThatThrownBy(collection::asBoolean).isInstanceOf(IllegalStateException.class)
+                    .hasMessage("A " + collection.kind() + " has no boolean form; read an entry");
+        }
     }
 
-    /// The cast to text would refuse anyway, through `asString()`; the cast to a number is
-    /// the one that matters, because without the guard it would answer *absent* and say
-    /// nothing.
+    /// A collection refuses every conversion anyway (55/C27); the cast refuses it first, to say
+    /// what a cast is: a conversion of a scalar's variant.
     @Test
     void castRefusesACollectionAndComparisonHasNoOrderForOne() {
         final TypedValue.Map map = new TypedValue.Map();

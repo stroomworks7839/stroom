@@ -33,6 +33,7 @@ import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.engine.text.Transcode;
 import stroom.shapeshifter.engine.value.ByteSource;
 import stroom.shapeshifter.engine.value.EventsRefused;
+import stroom.shapeshifter.engine.value.HolderRefused;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.MatchLimitException;
@@ -210,6 +211,10 @@ public final class Run {
             // A stream's read the configuration asked for and cannot have (design 50 S10): the
             // run's last word, as a misplaced write is.
             messages.add(new Message(Severity.FATAL, "Reading bytes: " + e.getMessage()));
+        } catch (final HolderRefused e) {
+            // A stream or a collection read as a scalar, reached through data the compile does not
+            // see (55/C27): the run's last word, as a refused stream's read is
+            messages.add(new Message(Severity.FATAL, "Reading a value: " + e.getMessage()));
         } catch (final EventsRefused e) {
             // A reader's events read as what they are not, which a collection hid from the compile
             // (design 51 step 3c): the run's last word, as a refused stream's is

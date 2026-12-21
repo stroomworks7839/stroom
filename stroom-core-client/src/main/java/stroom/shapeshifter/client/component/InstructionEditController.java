@@ -236,7 +236,7 @@ public class InstructionEditController extends Controller {
             // has no field spelling, or a read in an encoding, which the form has no field for
             showKind(WIRE);
             view.setKind(kind);
-            view.setWire(JsonText.printPretty(ProjectJson.writeOutput(node)));
+            view.setWire(JsonText.printPretty(ProjectJson.writeInstruction(node)));
             view.setForced(true);
             view.setNote(encodedRead
                     ? "This read names an encoding, which the form has no field for, so it is edited"
@@ -1078,7 +1078,7 @@ public class InstructionEditController extends Controller {
         } else if (node instanceof Clear c) {
             v.setField(0, Instructions.ref(c.target()));
         } else {
-            v.setWire(JsonText.printPretty(ProjectJson.writeOutput(node)));
+            v.setWire(JsonText.printPretty(ProjectJson.writeInstruction(node)));
         }
     }
 
@@ -1325,7 +1325,7 @@ public class InstructionEditController extends Controller {
         final InstructionEdit v = view;
         final String kind = v.getKind();
         if (v.isWireVisible() || WIRE.equals(kind)) {
-            return ProjectJson.readOutput(JsonText.parse(v.getWire()));
+            return ProjectJson.readInstruction(JsonText.parse(v.getWire()));
         }
         switch (kind) {
             case AUTO:
@@ -1497,7 +1497,7 @@ public class InstructionEditController extends Controller {
             case "clear":
                 return new Clear(ref(v.getField(0), "clear needs a target"));
             default:
-                return ProjectJson.readOutput(JsonText.parse(v.getWire()));
+                return ProjectJson.readInstruction(JsonText.parse(v.getWire()));
         }
     }
 

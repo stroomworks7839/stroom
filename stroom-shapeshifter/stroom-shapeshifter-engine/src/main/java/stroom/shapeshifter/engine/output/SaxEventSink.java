@@ -41,8 +41,6 @@ import java.util.List;
 /// events, which is the currency attribution speaks in for this target (design 20 S5).
 public final class SaxEventSink implements OutputSink {
 
-    private static final String XML_NS = "http://www.w3.org/XML/1998/namespace";
-
     private final ContentHandler handler;
     /// The element being written, or null at document level: an element knows its own parent.
     private Element innermost;
@@ -113,28 +111,17 @@ public final class SaxEventSink implements OutputSink {
         }
     }
 
-    // As in the byte sink: a prefix something here already names is not bound again (XTDE0430).
+    // A prefix something here already names is not bound again (XTDE0430): Bindings.fixedHere says why
     private static void checkNotRebinding(final Element element, final String prefix,
                                           final String uri, final String bound) {
-        if (bound == null) {
-            return;
-        }
-        boolean named = "xml".equals(prefix)
-                        || element.namespace != null && prefix.equals(QNames.prefixOf(element.qName));
-        for (int i = 0; i < element.declarationCount && !named; i += 2) {
-            named = element.declarations[i].equals(prefix);
-        }
-        for (int i = 0; i < element.attributeCount && !named && !prefix.isEmpty(); i += 2) {
-            named = prefix.equals(QNames.prefixOf(element.attributes[i]));
-        }
-        if (named) {
-            throw new StructureException("namespace '" + prefix + "' = '" + uri + "' would rebind a prefix <"
-                                         + element.qName + "> already uses for '" + bound + "'");
+        if (bound != null && Bindings.fixedHere(prefix, element.qName, element.namespace, element.declarations,
+                element.declarationCount, element.attributes, element.attributeCount)) {
+            throw Bindings.rebinding(prefix, uri, element.qName, bound);
         }
     }
 
     private static void declare(final Element element, final String prefix, final String uri) {
-        element.declarations = append(element.declarations, element.declarationCount, prefix, uri);
+        element.declarations = Bindings.append(element.declarations, element.declarationCount, prefix, uri);
         element.declarationCount += 2;
     }
 
@@ -159,7 +146,7 @@ public final class SaxEventSink implements OutputSink {
         if (!(attributeOmitIfEmpty && attributeLength == 0)) {
             final String value = new String(attributeBytes, 0, attributeLength, StandardCharsets.UTF_8);
             final Element holder = innermost;
-            holder.attributes = append(holder.attributes, holder.attributeCount, attributeQName, value);
+            holder.attributes = Bindings.append(holder.attributes, holder.attributeCount, attributeQName, value);
             holder.attributeCount += 2;
         }
         attributeQName = null;
@@ -398,34 +385,16 @@ public final class SaxEventSink implements OutputSink {
 
     /// A prefix's binding here, or null — walked up the open elements rather than held as a map.
     ///
-    /// The two the document always has are answered without walking: the empty prefix is bound
-    /// to no namespace, and `xml` is bound by the specification.
+    /// The innermost declaration wins; where none binds the prefix, the bindings every document
+    /// has answer ([Bindings#always]).
     private static String inScope(final Element from, final String prefix) {
         for (Element e = from; e != null; e = e.parent) {
-            for (int i = 0; i < e.declarationCount; i += 2) {
-                if (e.declarations[i].equals(prefix)) {
-                    return e.declarations[i + 1];
-                }
+            final String uri = Bindings.declaredIn(e.declarations, e.declarationCount, prefix);
+            if (uri != null) {
+                return uri;
             }
         }
-        if (prefix.isEmpty()) {
-            return "";
-        }
-        return "xml".equals(prefix) ? XML_NS : null;
-    }
-
-    /// Add a name and value to a flat pair array, growing it — null until the first pair.
-    private static String[] append(final String[] pairs, final int count,
-                                   final String name, final String value) {
-        String[] grown = pairs;
-        if (grown == null) {
-            grown = new String[4];
-        } else if (count == grown.length) {
-            grown = Arrays.copyOf(grown, count * 2);
-        }
-        grown[count] = name;
-        grown[count + 1] = value;
-        return grown;
+        return Bindings.always(prefix);
     }
 
     // -----------------------------------------------------------------------------------

@@ -25,10 +25,41 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A call takes no route, which its templates' paths say (design 51 step 4b), and a dispatch takes no
-/// read (step 3e): a reader is called. What a dispatch does with what no template takes is skip or
-/// copy (design 52 §10.3).
-class TestOutputJson {
+/// An instruction is read by its family and refused where no family has it. A read takes no
+/// route, which its templates' paths say (design 51 step 4b), and a dispatch takes no read
+/// (step 3e): a format is read with read. What a dispatch does with what no template takes is
+/// skip or copy (design 52 §10.3).
+class TestInstructionJson {
+
+    @Test
+    void aKindNoFamilyHasIsRefusedByName() {
+        assertThatThrownBy(() -> InstructionJson.read(JsonText.parse("{\"teleport\": {}}")))
+                .hasMessage("Unknown instruction: teleport");
+    }
+
+    @Test
+    void aFamilyAnswersNothingForAnotherFamilysKindOrInstruction() {
+        final JsonValue text = JsonText.parse("\"hello\"");
+        final Instruction written = new Instruction.Text("hello");
+        assertThat(FlowJson.read("text", text)).isNull();
+        assertThat(InvokeJson.read("text", text)).isNull();
+        assertThat(TextJson.read("text", text)).isNull();
+        assertThat(NumberJson.read("text", text)).isNull();
+        assertThat(MutationJson.read("text", text)).isNull();
+        assertThat(ContentJson.read("text", text)).isEqualTo(written);
+        assertThat(FlowJson.write(written)).isNull();
+        assertThat(InvokeJson.write(written)).isNull();
+        assertThat(TextJson.write(written)).isNull();
+        assertThat(NumberJson.write(written)).isNull();
+        assertThat(MutationJson.write(written)).isNull();
+        assertThat(JsonText.print(ContentJson.write(written))).isEqualTo("{\"text\":\"hello\"}");
+    }
+
+    @Test
+    void anInstructionIsNotAnObjectOfOneKey() {
+        assertThatThrownBy(() -> InstructionJson.read(JsonText.parse("{\"text\": \"a\", \"copy\": {}}")))
+                .isInstanceOf(ConfigException.class);
+    }
 
     @Test
     void aReadTakesNoRoute() {
@@ -36,7 +67,7 @@ class TestOutputJson {
         final String read = "{\"read\": {\"format\": \"json\", \"select\": [], \"route\": \"people[*]\","
                             + " \"name\": \"events\"}}";
 
-        assertThatThrownBy(() -> OutputJson.readOutput(JsonText.parse(read)))
+        assertThatThrownBy(() -> InstructionJson.read(JsonText.parse(read)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Unknown field 'route' in read");
     }
@@ -46,7 +77,7 @@ class TestOutputJson {
         final String dispatch = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]},"
                                 + " \"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}";
 
-        assertThatThrownBy(() -> OutputJson.readOutput(JsonText.parse(dispatch)))
+        assertThatThrownBy(() -> InstructionJson.read(JsonText.parse(dispatch)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Unknown field 'read' in apply-templates");
     }
@@ -60,10 +91,10 @@ class TestOutputJson {
 
     @Test
     void onlyCopyIsWrittenSinceSkipIsWhatLeavingItOutSays() {
-        assertThat(JsonText.print(OutputJson.writeOutput(OutputJson.readOutput(JsonText.parse(dispatch(
+        assertThat(JsonText.print(InstructionJson.write(InstructionJson.read(JsonText.parse(dispatch(
                 ", \"on-no-match\": \"skip\""))))))
                 .doesNotContain("on-no-match");
-        assertThat(JsonText.print(OutputJson.writeOutput(OutputJson.readOutput(JsonText.parse(dispatch(
+        assertThat(JsonText.print(InstructionJson.write(InstructionJson.read(JsonText.parse(dispatch(
                 ", \"on-no-match\": \"copy\""))))))
                 .contains("\"on-no-match\":\"copy\"");
     }
@@ -76,7 +107,7 @@ class TestOutputJson {
     }
 
     private static OnNoMatch onNoMatch(final String more) {
-        return ((Instruction.ApplyTemplates) OutputJson.readOutput(JsonText.parse(dispatch(more)))).directive()
+        return ((Instruction.ApplyTemplates) InstructionJson.read(JsonText.parse(dispatch(more)))).directive()
                 .onNoMatch();
     }
 

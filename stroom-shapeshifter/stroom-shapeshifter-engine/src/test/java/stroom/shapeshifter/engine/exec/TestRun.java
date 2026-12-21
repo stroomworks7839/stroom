@@ -688,6 +688,44 @@ class TestRun {
                 .startsWith("A pattern ran out of steps, and the run stopped: the search took more than");
     }
 
+    /// A collection held in a collection is seen only as the run reaches it: read as a scalar, as
+    /// a number, a fold's member or text, it ends the run with a FATAL, never an exception out of
+    /// the run, and never passes on as absent (55/C27).
+    @Test
+    void aCollectionReachedThroughDataAndReadAsAScalarEndsTheRunWithAFatal() {
+        final String entry = "{\"parts\": [{\"get\": {\"of\": \"l\", \"key\": 1}}]}";
+        final String item = "{\"parts\": [{\"capture\": {\"var-id\": \"v\", \"group\": 0}}]}";
+        final List<String> reads = List.of(
+                "{\"add\": {\"select\": [" + entry + ", " + entry + "]}}",
+                "{\"round\": {\"select\": [" + entry + "]}}",
+                "{\"value-of\": {\"parts\": [{\"sum\": {\"of\": \"l\"}}]}}",
+                "{\"for-each\": {\"select\": \"l\", \"as\": \"v\", \"body\": [{\"add\": {\"select\": ["
+                + item + ", " + item + "]}}]}}",
+                "{\"value-of\": " + entry + "}");
+        for (final String read : reads) {
+            final String project = """
+                    {"name": "nested", "version": 5,
+                     "source": {"buffer-size": 200, "ignore-errors": false, "encoding": "utf-8"},
+                     "templates": [
+                      {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                       "declarations": [{"name": "l", "type": "list"}, {"name": "l2", "type": "list"}],
+                       "body": [
+                        {"append": {"name": "l2", "select": {"parts": [{"text": "1"}]}}},
+                        {"append": {"name": "l", "select": {"parts": [{"capture": {"var-id": "l2", "group": 0}}]}}},
+                        {"value-of": {"parts": [{"text": "before"}]}},
+                        READ,
+                        {"value-of": {"parts": [{"text": "after"}]}}]}]}
+                    """.replace("READ", read);
+
+            final Ran ran = stream(project, "x");
+
+            assertThat(ran.output()).as(read).isEqualTo("before");
+            assertThat(ran.messages()).as(read).extracting(Message::severity).containsExactly(Severity.FATAL);
+            assertThat(ran.messages().getFirst().text()).as(read)
+                    .matches("Reading a value: A list has no (number|integer|text|byte) form; read an entry");
+        }
+    }
+
     private static Ran stream(final String project, final String input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<Message> messages = Run.stream(compile(project),

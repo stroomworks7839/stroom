@@ -247,7 +247,7 @@ class TestEveryVariant {
                 true);
     }
 
-    /// A template carrying every output node, every condition and the other match expressions.
+    /// A template carrying every instruction, every condition and the other match expressions.
     private static Template everyOutput() {
         final List<RefExpression> select = List.of(ref());
         final List<RefExpression> twoSelects = List.of(ref(), ref());

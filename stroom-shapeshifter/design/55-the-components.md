@@ -131,7 +131,7 @@ by file path.
 | | `regex.comb` | 4 / 0.4k | `Matcher` (combinator tree), `Matchers`, `MatcherLibrary` |
 | | `regex.internal` | 28 / 9.3k | Front end (`Parser` 1,007, `Hir`, `Normalise`, `Lowering`, `Explode`, `Analysis`); characters (`CodePointSet`, `ByteForm`, `Utf8`, `CharClass`, `UnicodeClasses`, `CaseFolding`, `Words`, `Backrefs`); forms and compilers (`Plan`/`PlanCompiler`, `Nfa`/`NfaCompiler`/`Closures`, `Reverse`, `NodeTree` 1,288); executors (`PlanRunner`, `NodeTree.Machine`, `PikeVm`, `FancyBacktracker`, `Backtracker`, `ReverseScanner`) |
 | config | `config` | 22 / 2.8k | `Project`, `Template`, `OutputNode` (875; 59 records), `MatchExpression`, `PatternNode`, `RefExpression`, `Condition`, `Route`, enums |
-| | `config.json` | 16 / 3.2k | `ProjectJson` and one mapper per family (`OutputJson` 693), `JsonFields`, the module's own JSON tree and parser (`JsonText`, `JsonValue`…) |
+| | `config.json` | 16 / 3.2k | `ProjectJson` and one mapper per family (`OutputJson` 693, split by family at S15), `JsonFields`, the module's own JSON tree and parser (`JsonText`, `JsonValue`…) |
 | engine | root | 10 / 1.7k | `Shapeshifter` (facade); contracts `OutputSink`, `Instrument`, `Message`; `TraceRecorder`; editor helpers `PatternInfo`, `PatternPrint`, `PatternExplode`; `ProjectReader` |
 | | `compile` | 20 / 7.3k | `Compiler` (the pipeline), emitters (`BodyCompiler` 1,289, `MatchCompiler`, `PatternCompiler`, `RefCompiler`, `ConditionCompiler`, `CaptureCompiler`), pre-analyses (`Reads`, `BytesParams`, `EncodingInheritance`), checks (`ReferenceCheck` 1,400, `TemplateUses`, `StructureCheck`), planning (`RootPlanner`, `Projections`, `FieldReads`, `ReaderNotes`), `Interner`, `Functions` |
 | | `graph` | 19 / 2.3k | `CompiledProject`, `CompiledTemplate`, sealed `CompiledMatch`, `CompiledOp`, `CompiledRef`, `CompiledCondition`; `Replacer`, `RecordLevel`, `RootPlan`; editor notes |
@@ -591,7 +591,7 @@ steps do not depend on it unless stated.
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
 | **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
-| **S15** The model's names and the wire. **First commit, the wire and the model, done 2026-12-21** (§6.10); the internal tidies follow | C29, C32–C36, C27 | Only as ruled (Q6–Q8): `OutputNode` → `Instruction`; `OutputJson` split by family; `conditions` beside `match`; one key spelling; a reader-call instruction; `EngineVars` → `EngineFunction`; `RegexFlags` top-level. `TypedValue`: state the two families in its header and make the holders' refusals uniform. Document XML's record shape on `Map`. Shared namespace helpers for the two sinks (leave the two `Element` classes apart). | No hot path (the model is not executed), but the widest churn: `config` is shared with about 81 editor files; every `project.json` fixture, xmlbench configuration and docs example (`TestDocs`) migrates by script. Sink helpers run per element: confirm on the element-heavy row. | Functional gate including GWT compile and `TestDocs`; a scripted migration with the fixtures' inputs and outputs unchanged. |
+| **S15** The model's names and the wire. **First commit, the wire and the model, done 2026-12-21** (§6.10); **second, the internal tidies, built 2026-12-21** (§6.11) | C29, C32–C36, C27 | Only as ruled (Q6–Q8): `OutputNode` → `Instruction`; `OutputJson` split by family; `conditions` beside `match`; one key spelling; a reader-call instruction; `EngineVars` → `EngineFunction`; `RegexFlags` top-level. `TypedValue`: state the two families in its header and make the holders' refusals uniform. Document XML's record shape on `Map`. Shared namespace helpers for the two sinks (leave the two `Element` classes apart). | No hot path (the model is not executed), but the widest churn: `config` is shared with about 81 editor files; every `project.json` fixture, xmlbench configuration and docs example (`TestDocs`) migrates by script. Sink helpers run per element: confirm on the element-heavy row. | Functional gate including GWT compile and `TestDocs`; a scripted migration with the fixtures' inputs and outputs unchanged. |
 
 ### 6.1 Where the analyses conflicted, and what is recommended
 
@@ -1125,6 +1125,70 @@ the workbench's compile and Checkstyle, the GWT compile, and the Shapeshifter wo
 in the browser (352, with the runner's self-test). `TestDocs` runs every doc example, migrated.
 `stroom-app`'s tests cannot compile offline here; the three it holds that name Shapeshifter
 call only functions and were read by eye.
+
+### 6.11 S15's second commit: the internal tidies, built (2026-12-21)
+
+Ruled 2026-12-21 (Q8): the holders' refused conversions all throw (C27); the sinks' namespace
+helpers are confirmed on the element-heavy row with the evening measurements. No wire, fixture
+or output changes.
+
+- **C29, `OutputJson` split by family.** `InstructionJson` reads the tag and hands the body to
+  the family that has the kind; each family reads and writes its own kinds together and answers
+  null for another's: `FlowJson` (branches, loops, dispatch, `variable`, with their branches,
+  cases, sorts, parameters and the apply directive), `ContentJson` (what writes to the output),
+  `InvokeJson` (`call`, `read` and a read's options), `TextJson` (the string and date
+  transforms), `NumberJson` (the numeric ones), `MutationJson` (the collection changes and their
+  target). Bodies moved unchanged, with each kind's fields checked first as before. The longest
+  function is now `TextJson.read`, 111 lines, where the two were 254 and 230. The completeness C29
+  asked for is held where it was, by the engine's `TestEveryVariant`, which round-trips one of
+  every permitted variant: the client compiles the module at source level 17, which has no
+  switch over a sealed type to hold it at compile time. The unknown kind says
+  `Unknown instruction: x`. `ProjectJson.readOutput`/`writeOutput` are
+  `readInstruction`/`writeInstruction`, the editor's six callers with them.
+- **C27, `TypedValue`'s two families.** The header states them: scalars answer every
+  conversion, null where they have no such reading; holders (a stream, a reader's events, a
+  collection) refuse every conversion by throwing. A stream and a collection answered null for a
+  number, an integer and a truth, and now throw `HolderRefused`, worded alike through one
+  `noForm` ("A list has no number form; read an entry"); events keep `EventsRefused`. The
+  compile refuses a *declared* holder read as a scalar, but one reached through data, a
+  collection's entry, a loop's item or a reader's member, is seen only as it runs, so `Run` says
+  `HolderRefused` as FATAL ("Reading a value: ...") and ends, as it does `EventsRefused`, and a
+  function handed one ends the run the same way. Before this a holder read as text escaped the
+  run as a bare `IllegalStateException`, and one read as a number passed on as absent; both are
+  now the run's last word. `Comparisons.cast` keeps its own refusal, which says what a cast is.
+  The header's "no switch over the hierarchy remains" is gone: what is done *with* a variant
+  tests for it where it is done.
+- **C36, XML's shape on `Map`.** `TypedValue.Map` says why an element is a map (one value
+  model for every reader), how its members are named (`ElementMembers`), what `markElement`
+  and `cameNext` keep and who reads them, and that what a map cannot hold is `Verbatim`'s.
+- **C20, the sinks' namespace helpers.** `output.Bindings` holds what `XmlByteSink` and
+  `SaxEventSink` duplicated, over the flat pairs both elements hold: `append`, `declaredIn`,
+  `always`, `fixedHere` (XTDE0430's test) and the `rebinding` refusal, and the one `XML_NS`.
+  Each sink keeps its own walk up its open elements and its `current`, which differ only by
+  their element's type; the two `Element` classes stay apart, one made per element and one
+  reused. The element-heavy row confirms it tonight.
+
+**Tests.** `TestInstructionJson` (was `TestOutputJson`) adds the unknown kind, a family
+answering nothing for another's kind or instruction, and a two-key instruction refused;
+`TestBindings` holds the helpers; `TestCollectionValues` and `TestStream` hold every holder
+refusing every conversion, the three collection kinds each.
+
+**Reviewed.** An independent review compared all 51 kinds, read and write, against the
+deleted `OutputJson` and found them identical, and `Bindings` identical to both sinks' code. It
+found the defect C27 had first carried: the header said the compile refuses every holder read
+as a scalar, and on that premise the refusal was a bare `IllegalStateException`, which escaped
+`Shapeshifter.run` with no message where a nested list reached `add`, `round`, `sum` or a loop's
+item (as text already did before this step). Fixed as above, with
+`TestRun.aCollectionReachedThroughDataAndReadAsAScalarEndsTheRunWithAFatal`, which fails
+without `Run`'s catch. Also fixed: the writer's fallback message back to "Unknown variant", a
+stale "output node" in `TestEveryVariant`, the ledger's pinning tests and Q8 row, this
+design's inventory row, and a doubled blank line. Left: design 58's audit record still names
+`OutputJson` and `OutputNode`, as an audit of its date; the config module's own tests do not
+round-trip every kind, which the engine's `TestEveryVariant` does.
+
+**Gate.** Every shapeshifter module's tests and Checkstyle, `formatSeam`, `stroom-core-client`'s
+tests and Checkstyle, the workbench's compile and Checkstyle, and the Shapeshifter workbench
+stories in the browser (352, with the runner's self-test), which build the GWT bundle.
 
 ## 7. Left alone
 

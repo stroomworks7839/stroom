@@ -150,7 +150,7 @@ public final class Instructions {
 
     /// The kind, from the wire form's own tag: the one reading of the vocabulary.
     public static String kind(final Instruction node) {
-        final JsonValue wire = ProjectJson.writeOutput(node);
+        final JsonValue wire = ProjectJson.writeInstruction(node);
         if (wire.isString()) {
             return wire.asString();
         }
@@ -261,7 +261,7 @@ public final class Instructions {
                     : " → " + t.name());
         }
         // The collection ops and anything new: the wire form, compact and cut.
-        final String wire = JsonText.print(ProjectJson.writeOutput(node));
+        final String wire = JsonText.print(ProjectJson.writeInstruction(node));
         return wire.length() > 80
                 ? wire.substring(0, 77) + "…"
                 : wire;

@@ -18,9 +18,10 @@
 /// from one.
 ///
 /// [ProjectJson] is the way in and out; the families a template is made of have a class each,
-/// [MatchJson], [PatternJson], [ReferenceJson], [ConditionJson] and [OutputJson], with a family's
-/// reader and writer together, because the round trip is the property that matters; [JsonFields]
-/// holds the primitives they all use and states the format's rules. The model's records do not
+/// [MatchJson], [PatternJson], [ReferenceJson], [ConditionJson] and [InstructionJson], which hands
+/// each instruction to a class of its family. A family's reader and writer are together, because
+/// the round trip is the property that matters; [JsonFields] holds the primitives they all use and
+/// states the format's rules. The model's records do not
 /// use this package, so the model stays a plain tree of records that a different serialiser, or
 /// none, could carry.
 ///

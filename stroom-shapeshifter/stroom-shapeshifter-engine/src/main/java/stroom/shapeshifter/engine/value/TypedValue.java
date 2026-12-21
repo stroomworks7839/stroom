@@ -33,12 +33,26 @@ import java.util.Arrays;
 /// not have to render it to a string and parse it again at the other end. Formatting is
 /// deferred to the output boundary in every case.
 ///
+/// **Two families.** The *scalars* are read: the byte variants ([Bytes]), [Integer],
+/// [Double], [Bool] and [Instant] answer every conversion, with null where they have no such
+/// reading (text that is not a number, a fraction asked for as a whole number). The *holders*
+/// sit in a slot and are passed where a value is passed, but are not read as one: a [Stream]
+/// is a window onto bytes read explicitly and bounded, [Events] are a reader's, dispatched or
+/// walked, and a [Collection] holds values. A holder refuses every conversion by throwing, never
+/// by answering null, so a holder read as a scalar fails where it is read rather than passing
+/// on as absent. The compile refuses a declared holder read as a scalar, but one reached
+/// through data, a collection's entry, a loop's item or a reader's member, is seen only as it
+/// runs: a stream and a collection then throw [HolderRefused], and events [EventsRefused], each
+/// of which the run says as FATAL and ends on.
+///
 /// **Each variant answers for itself** (E43): the conversions are declared here and
 /// answered by the variant, rather than switched over in one place, which is the shape the model
 /// took at D47 and the shape Stroom's own `Val` family has. Where an answer is the same
 /// for every variant it is a `default` here, and where it is the same for both byte
-/// variants it is a `default` on [Bytes] — sharing an implementation is not the same
-/// as enumerating the variants, and no switch over the hierarchy remains.
+/// variants it is a `default` on [Bytes]: sharing an implementation is not the same
+/// as enumerating the variants. What the variants are asked is answered by them; what is done
+/// *with* a variant, a collection's entries walked or a stream's bytes read, tests for it where
+/// it is done.
 ///
 /// That shape is what lets [Bytes] split by encoding: [Utf8Bytes] needs neither a
 /// tag nor a memo, because its UTF-8 form is its own array and its encoding is its class, and
@@ -117,6 +131,17 @@ public sealed interface TypedValue {
             hash = 31 * hash + array[i];
         }
         return hash;
+    }
+
+    /// A holder asked for a form it has none of: what a stream and a collection throw, alike, for
+    /// every conversion, and the run says as FATAL.
+    ///
+    /// @param holder  the holder, in a message's words: `stream`, `list`, `map` or `set`
+    /// @param form    the form asked for
+    /// @param instead what is read instead
+    /// @return the refusal, to throw
+    private static HolderRefused noForm(final String holder, final String form, final String instead) {
+        return new HolderRefused("A " + holder + " has no " + form + " form; " + instead);
     }
 
     /// The value as UTF-8 bytes: captured bytes decoded by their encoding, once; the rest ASCII,
@@ -928,27 +953,32 @@ public sealed interface TypedValue {
 
         @Override
         public byte[] asBytes() {
-            throw new IllegalStateException("A stream has no byte form by itself; read it with bytes and a limit");
+            throw refused("byte");
         }
 
         @Override
         public String asString() {
-            throw new IllegalStateException("A stream has no text form by itself; read it with bytes and a limit");
+            throw refused("text");
         }
 
         @Override
         public java.lang.Double asNumber() {
-            return null;
+            throw refused("number");
         }
 
         @Override
         public Long asInteger() {
-            return null;
+            throw refused("integer");
         }
 
         @Override
         public Boolean asBoolean() {
-            return null;
+            throw refused("boolean");
+        }
+
+        // Asked for a form it has none of by itself
+        private static HolderRefused refused(final String form) {
+            return noForm("stream", form, "read it with bytes and a limit");
         }
 
         // The same window onto the same source
@@ -1071,27 +1101,27 @@ public sealed interface TypedValue {
 
         @Override
         default byte[] asBytes() {
-            throw new IllegalStateException("A " + kind() + " has no byte form; read an entry");
+            throw noForm(kind(), "byte", "read an entry");
         }
 
         @Override
         default String asString() {
-            throw new IllegalStateException("A " + kind() + " has no text form; read an entry");
+            throw noForm(kind(), "text", "read an entry");
         }
 
         @Override
         default java.lang.Double asNumber() {
-            return null;
+            throw noForm(kind(), "number", "read an entry");
         }
 
         @Override
         default Long asInteger() {
-            return null;
+            throw noForm(kind(), "integer", "read an entry");
         }
 
         @Override
         default Boolean asBoolean() {
-            return null;
+            throw noForm(kind(), "boolean", "read an entry");
         }
 
         /// A deep copy: what a store makes of a collection, so that every one has one owner (design 35 §11).
@@ -1297,6 +1327,22 @@ public sealed interface TypedValue {
     ///
     /// Backed by `LinkedHashMap` for now. Whether that survives design 35 phase 3's
     /// run-time work is that phase's measurement to make, not a decision taken here.
+    ///
+    /// **An XML element is a map too** (design 42 X2, design 52 G3), and its shape is carried here
+    /// on purpose: there is one value model for every reader, so a route, `children` and a copy
+    /// read an element as they read any map, and no XML type reaches the engine. The shape:
+    ///
+    /// - Members are named as `ElementMembers` says: `@` and a name for an attribute, `#text`
+    ///   for the element's text, a child element by its name. A name that repeats among the
+    ///   children is a [List] of them; one that does not is the child's value itself.
+    /// - [#markElement] says the map is an element's, so that a route's `[*]` or `[0]` reaches it
+    ///   as it reaches a list of one (X3), and `children` leaves its attributes and text out.
+    /// - [#cameNext] keeps the order children of different names came in, which grouping by name
+    ///   loses, where the reader was asked to keep it (G3).
+    ///
+    /// What a map cannot hold, text between children, comments, processing instructions and
+    /// namespaces, is the seam's `Verbatim`, the record kept as its events. Both marks are copied
+    /// with the map and dropped when it is cleared, and every other reader leaves them unset.
     final class Map implements Collection {
 
         private final java.util.Map<TypedValue, TypedValue> entries = new java.util.LinkedHashMap<>();

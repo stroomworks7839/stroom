@@ -37,7 +37,7 @@ import java.util.Set;
 
 /// The wire format's reader and writer: the project, its source and its templates, with the
 /// families a template is made of read and written by their own classes — [MatchJson],
-/// [ReferenceJson], [ConditionJson], [OutputJson] — over the primitives in
+/// [ReferenceJson], [ConditionJson], [InstructionJson] — over the primitives in
 /// [JsonFields], where the format's rules are stated.
 public final class ProjectJson {
 
@@ -126,12 +126,21 @@ public final class ProjectJson {
         return ReferenceJson.writeCapture(capture);
     }
 
-    public static Instruction readOutput(final JsonValue node) {
-        return OutputJson.readOutput(node);
+    /// Reads one instruction, as the editor's wire view holds it.
+    ///
+    /// @param node the instruction's JSON, a single-key object
+    /// @return the instruction
+    /// @throws ConfigException where it is not an instruction this format has
+    public static Instruction readInstruction(final JsonValue node) {
+        return InstructionJson.read(node);
     }
 
-    public static JsonValue writeOutput(final Instruction output) {
-        return OutputJson.writeOutput(output);
+    /// Writes one instruction, as the editor's wire view shows it.
+    ///
+    /// @param instruction the instruction
+    /// @return its JSON, a single-key object
+    public static JsonValue writeInstruction(final Instruction instruction) {
+        return InstructionJson.write(instruction);
     }
 
     public static Condition readCondition(final JsonValue node) {
@@ -205,7 +214,7 @@ public final class ProjectJson {
                 MatchJson.readConditions(node.get("conditions")),
                 node.has("match-limits") ? readMatchLimits(node.get("match-limits")) : MatchLimits.unlimited(),
                 JsonFields.list(node.get("captures"), "captures", ReferenceJson::readCapture),
-                JsonFields.list(node.get("body"), "body", OutputJson::readOutput),
+                JsonFields.list(node.get("body"), "body", InstructionJson::read),
                 JsonFields.optionalText(node, "encoding"),
                 JsonFields.flag(node, "ignore-errors"));
     }
@@ -235,7 +244,7 @@ public final class ProjectJson {
             node.put("captures", JsonFields.array(template.captures(), ReferenceJson::writeCapture));
         }
         if (!template.body().isEmpty()) {
-            node.put("body", JsonFields.array(template.body(), OutputJson::writeOutput));
+            node.put("body", JsonFields.array(template.body(), InstructionJson::write));
         }
         JsonFields.putIfPresent(node, "encoding", template.encoding());
         if (template.ignoreErrors()) {

@@ -101,17 +101,21 @@ class TestStream {
     }
 
     @Test
-    void aStreamIsNeverTextOrBytesByItselfAsACollectionIsNot() {
-        // S3: read only explicitly, and bounded
+    void aStreamRefusesEveryConversionAsACollectionDoes() {
+        // S3: read only explicitly, and bounded; and a holder refuses by throwing (55/C27)
         final TypedValue.Stream stream = TypedValue.Stream.of(TEXT, 0, TEXT.length);
 
         assertThatThrownBy(stream::asString)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("A stream has no text form by itself; read it with bytes and a limit");
-        assertThatThrownBy(stream::asBytes).isInstanceOf(IllegalStateException.class);
-        assertThat(stream.asNumber()).isNull();
-        assertThat(stream.asInteger()).isNull();
-        assertThat(stream.asBoolean()).isNull();
+                .hasMessage("A stream has no text form; read it with bytes and a limit");
+        assertThatThrownBy(stream::asBytes).isInstanceOf(IllegalStateException.class)
+                .hasMessage("A stream has no byte form; read it with bytes and a limit");
+        assertThatThrownBy(stream::asNumber).isInstanceOf(IllegalStateException.class)
+                .hasMessage("A stream has no number form; read it with bytes and a limit");
+        assertThatThrownBy(stream::asInteger).isInstanceOf(IllegalStateException.class)
+                .hasMessage("A stream has no integer form; read it with bytes and a limit");
+        assertThatThrownBy(stream::asBoolean).isInstanceOf(IllegalStateException.class)
+                .hasMessage("A stream has no boolean form; read it with bytes and a limit");
     }
 
     @Test

@@ -28,6 +28,7 @@ import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.EventsRefused;
+import stroom.shapeshifter.engine.value.HolderRefused;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.HashMap;
@@ -119,9 +120,10 @@ final class FunctionRuntime {
         } catch (final FunctionFailure e) {
             messages.add(new Message(Severity.FATAL, function + ": " + e.getMessage()));
             throw new AbortRun();
-        } catch (final EventsRefused e) {
-            // A reader's events handed to a function that reads its argument as anything: the
-            // run's end, as wherever else they are read as what they are not (design 51 step 3c)
+        } catch (final EventsRefused | HolderRefused e) {
+            // A reader's events, or a stream or a collection, handed to a function that reads its
+            // argument as a scalar: the run's end, as wherever else they are read as what they are
+            // not (design 51 step 3c, 55/C27)
             throw e;
         } catch (final RuntimeException e) {
             messages.add(new Message(Severity.ERROR, function + ": " + describe(e)));

@@ -113,7 +113,7 @@ final class MatchJson {
             return null;
         }
         JsonFields.checkFields(node, "conditions", "let", "test");
-        return new Conditions(JsonFields.list(node.get("let"), "let", OutputJson::readOutput),
+        return new Conditions(JsonFields.list(node.get("let"), "let", InstructionJson::read),
                 ConditionJson.readCondition(JsonFields.required(node, "test", "conditions")));
     }
 
@@ -124,7 +124,7 @@ final class MatchJson {
     static JsonObject writeConditions(final Conditions conditions) {
         final JsonObject body = new JsonObject();
         if (!conditions.let().isEmpty()) {
-            body.put("let", JsonFields.array(conditions.let(), OutputJson::writeOutput));
+            body.put("let", JsonFields.array(conditions.let(), InstructionJson::write));
         }
         body.put("test", ConditionJson.writeCondition(conditions.test()));
         return body;
