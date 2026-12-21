@@ -977,6 +977,14 @@ Design 58 (the code checked against this index, 2026-12-20) corrected the entrie
 | 58/Q13 | The editor's Variables pane shows the parameters and declarations bound on each frame's entry, not captures only (K10) | holds | built 2026-12-21 (design 58 step 4) | TestRun#aWatchedRunSaysWhatEachTemplateBroughtIntoScope, #aWatchedRunShowsADeclaredMapByWhatItHolds, #anUnwatchedRunIsToldNothingOfWhatTemplatesDeclare; TestTraceRecorder; TestPreviewRun#theTraceCarriesWhatTheDocumentDeclares; TraceModelTest#theNamesATemplateDeclaresAreKeptByFrame; story VariablesPaneShowsParametersAndDeclarations | Design 18 §5.2, §5.5, §8 marked built; `Instrument.onDeclared` carries them |
 | 58/Q14 | A DS3 bufferSize above 100,000,000 is clamped with a migration WARNING naming the size asked and given | holds | built 2026-12-20 (design 58 step 2) | TestDs3Import#lowersABufferAboveTheLargestToItAndSaysSo | Was clamped in silence by Ds3Parser; the clamp moved to Ds3Migration, which now takes a warnings consumer. |
 | 58/Q15 | A filter drops a processing instruction from its upstream: the image configurations match holds none, by decision, and no copy can keep one | holds | decision only, no code | n/a | EventImage's javadoc and 52 §10.8 say so; the old reason (the writer writes none) was untrue |
+| 59/Q1 | Config's holder records gain withBodies, each holder rebuilt with new bodies; the editor's two hand copies of the rebuild go | holds — 2026-12-21 | not built (design 59 T4) | n/a | Overrides Templates' "records stay plain" note for this one method |
+| 59/Q2 | The reference grammar (Instructions' reading and spelling of RefExpression) moves to config as RefSpelling | holds — 2026-12-21 | not built (design 59 T5) | n/a | So the server and docs share the editor's one text form of a reference |
+| 59/Q3 | client.component gains sub-packages, last, after the forms and controller splits | holds — 2026-12-21 | not built (design 59 T10) | n/a | |
+| 59/Q4 | Design 59's defect steps T1 to T3 run before design 55's hot steps S10 to S14; T4 onwards after them | holds — 2026-12-21 | n/a (an order) | n/a | |
+| 59/Q5 | A sample pasted into the editor is encoded as the project declares, not always UTF-8, and its line says which | holds — 2026-12-21 | not built (design 59 T3) | n/a | |
+| 59/Q6 | A preview of a stored record raises the audit event stepping raises for reading a stream | holds — 2026-12-21 | not built (design 59 T3) | n/a | The resource's doc that the editor endpoints touch no document is corrected with it |
+| 59/Q7 | The preview trace's size is left until a preview is measured slow | holds — 2026-12-21 | n/a (nothing to build) | n/a | |
+| 59/Q8 | The server keeps reading project text through Jackson and the client through JsonText; the mapping is one | holds — 2026-12-21 | n/a (nothing to build) | n/a | |
 
 ## What each agent did not cover
 
