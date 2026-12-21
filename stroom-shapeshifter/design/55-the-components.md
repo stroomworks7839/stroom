@@ -201,7 +201,8 @@ next.
 **The model.** A `Project` is source settings, a flat list of `Template`s and a library of
 named patterns. The shape is XSLT's. A template has a *mode* (which dispatch it is a candidate
 for), a *match* (`MatchExpression`: a regex, a composed `PatternNode` tree, a delimiter, a
-binary part sequence, or `path`/`value` over a reader's records), optional *conditions*,
+binary part sequence, `path`/`value` over a reader's records, `all` content, or `source`, the
+document), optional *conditions*,
 *captures* naming what the match found, and a *body*: a flat list of instructions
 (`OutputNode`) such as `element`, `value-of`, `apply-templates`, `for-each` and the transform
 library. Anything that refers to data is a `RefExpression`. `config.json` reads and writes all
@@ -213,23 +214,32 @@ configuration is refused, before any input is read. Four movements:
 
 1. *Understand the whole model.* `Reads` (which apply reads which reader's events),
    `BytesParams` (which names hold raw bytes), `EncodingInheritance` (which encodings a
-   template can be handed).
-2. *Compile each template.* `MatchCompiler` makes a `CompiledMatch`; `PatternCompiler` lowers
+   template can be handed), `Functions` (the registry names resolve in). A few refusals need
+   only the model and run here, before any template compiles: routes a reader cannot walk
+   (`DispatchChecks.refuseRoutes`), a pattern shadowing another (`PatternCompiler`), a name that is both a
+   format's and a function's.
+2. *Compile each template.* `MatchCompiler` makes a `CompiledMatch`; `PatternCompiler` (in
+   `engine.pattern`) lowers
    a pattern tree to the regex library. `BodyCompiler` turns each instruction into a
    `CompiledOp`, with `RefCompiler` and `ConditionCompiler` for the expressions inside. The
    `Interner` hands out variable slots, and its `TemplateScope` records what the template reads
-   of its own match. `TemplateCompiler` is the step repeated for each template.
+   of its own match. `CaptureCompiler` compiles the captures and `FieldReads` notes what the body reads of its
+   match's groups. `TemplateCompiler` is the step repeated for each template.
 3. *Check across templates.* `TemplateUses` collects what each body calls and applies to, and
    `DispatchChecks` resolves the names and lints and refuses dispatch;
    `ReferenceCheck` walks every body once for undeclared reads, type misuse and scoping;
    `StructureCheck` enforces element and attribute order.
 4. *Link and plan.* Applies and calls were compiled before their targets existed;
-   `Linker.link` fills them in, and `RecordLevels` builds a `RecordLevel` for each mode of records.
-   `RootPlanner` splits the document template at its apply into prologue, loop and tail.
+   `Linker.link` fills them in, and within it `RecordLevels` builds a `RecordLevel` for each
+   apply into a mode of records, with `Projections` resolving what each record template reads.
+   `RootPlanner` splits the document template at its apply into prologue, loop and tail, and
+   through `InputStreams` refuses `any` or `classify` over a streamed input, which is never
+   held whole. Last, `ReaderNotes` says what each reader's call costs where the author may not
+   expect it.
 
 The order of those steps is observable (it decides which error a doubly faulty configuration
-reports) and is pinned by tests. Note that checks run after emission, so the emitters cannot
-assume validated input.
+reports) and is pinned by tests. Note that, but for the few refusals in movement 1 and each template's own faults, the
+checks run after emission, so the emitters cannot assume validated input.
 
 **The graph.** `CompiledTemplate` holds a `CompiledMatch`, a `CompiledOp[]` body, captures,
 limits and slot arrays. Names are array slots (`VarName`); references say what they are
@@ -240,21 +250,23 @@ its authored counterpart so messages can name things as the author wrote them.
 **The regex library.** Regex text goes through `Parser`, a combinator tree through `Lowering`;
 both produce `Hir`, where the pattern's `Encoding` has already been applied (literals are
 bytes). `Analysis` asks two questions. Is the pattern *fancy* (backreference, lookaround,
-atomic)? Is it *one-pass* (the next byte always decides the next step)? A one-pass pattern
+atomic or possessive, `\G`)? Is it *one-pass* (the next byte always decides the next step)? A one-pass pattern
 becomes a `Plan`, a straight-line byte program run by `PlanRunner`: the fast path most
 data-format patterns land on. Anything else becomes both an `Nfa` and a `NodeTree`. The tree
-engine runs first because it measured fastest; when its recursion runs too deep it bails out
+engine runs first because it measured fastest; when its recursion runs too deep it bails out, and for an ordinary pattern also when it runs
+out of steps,
 and `PikeVm` (ordinary patterns, linear time on any input) or `FancyBacktracker` (fancy ones,
 with a step budget) finishes from the `Nfa`. `Backtracker` exists only to be pinned by
 differential tests. Every engine must give the same answers; they share zero-width assertions
-(`Words.assertionHolds`), backreference comparison (`Backrefs`) and encoding facts
-(`ByteForm`), and `compileForcing` lets tests run one pattern through each. `ByteMatcher` owns
-the group slots, picks the engine, and reports `hitEnd()`: whether more input could change the
+(`Assertions.holds`), backreference comparison (`Backrefs`) and encoding facts
+(`ByteForm`), and `compileForcing` lets tests run one pattern through each. The engine is
+picked when the pattern compiles (`BytePattern.compile`); `ByteMatcher` owns the group slots,
+runs what the pattern carries, falls back as above, and reports `hitEnd()`: whether more input could change the
 answer. The engine asks a pattern for facts (`leadingAnchor()`, `groupNames()`) and never
 reads pattern text.
 
-**A run.** `Run` builds the run's state (messages, bound functions, `VarRegistry`, `Body`,
-`Level`), writes the document template's prologue, hands the input to the root level, writes
+**A run.** `Run` builds the run's state (the `MessageLog`, the bound functions, and the
+`Body`, which makes the `VarRegistry` and the root `Level`), writes the document template's prologue, hands the input to the root level, writes
 the tail, and turns each abort or refusal it knows of into the run's last message.
 
 **Levels.** A *level* is the templates of one mode set against one region of content. `Level`
@@ -305,15 +317,17 @@ contract: a `RecordFormat` makes a `RecordReader` per dispatch at compile time, 
 which routes and fields the templates read (`Picks` unpacks them once); the reader opens
 `Records` over a stream at run time and fills the level's groups a record at a time. `Routes` is
 the shared automaton for walking several routes in one pass, and `TextInput.records` the shared
-opening of a text format's stream. The JSON, XML and Parquet readers are separate modules that may touch only this package,
-`TypedValue`, `StreamSource`, `Encoding` and `Route`. The engine contains no reader, and no
+opening of a text format's stream. The JSON, XML and Parquet readers are separate modules that
+may touch only this package, `TypedValue`, `StreamSource`, `Encoding` and `Route`. The engine contains no reader, and no
 function: `engine.function` is the contract for functions a host registers.
 
 **In Stroom.** Guice installs `ShapeshifterModule`, one module per format and the element
-module. A `ShapeshifterDoc` holds the project JSON; the pool reads it and holds a
-`CompiledProjects`, which compiles lazily per input encoding. `ShapeshifterParser` (the
-element) borrows from the pool and gets a `ShapeshifterReader`, which settles the encoding and
-calls `Shapeshifter.run` with the input as a `StreamSource`, a sink and an `Instrument`. That
+module. A `ShapeshifterDoc` (in `stroom-core-shared`, package
+`stroom.shapeshifter.shared`) holds the project JSON; the pool reads it and holds a
+`ShapeshifterParserFactory`, which holds the `CompiledProjects` (compiled lazily per input
+encoding) and makes readers. `ShapeshifterParser` (the element) borrows from the pool and gets
+a `ShapeshifterReader`, which settles the encoding and, through `PipelineRun`, the one way the
+pipeline launches a run, calls `Shapeshifter.run` with the input as a `StreamSource`, a sink and an `Instrument`. That
 instrument, `InputLocations`, tracks the innermost running match, and `LineIndex` turns its
 byte offset into a line and column, so every event and message carries a position in the
 input. `ShapeshifterFilter` is the same run fed differently: SAX events are written as bytes
@@ -322,6 +336,39 @@ queued back. The 57 functions in `pipeline.function` reach Stroom only through
 `context.service(X.class)`, which answers null outside a pipeline; that is how one function
 runs in production, in preview and in a unit test. The editor's preview (`PreviewRun`) is an
 ordinary run with a `TraceRecorder` as its instrument.
+
+**Where things live.** Each module, and its packages from the bottom up. The engine's packages
+are tiers: a package may use only those in a lower tier, which `TestEngineLayers` holds from the
+compiled classes, and a format module may use only the seam and the named few, which the
+`formatSeam` task holds.
+
+| Module | Package | What is there |
+|---|---|---|
+| `config` | `config`, `config.json` | The model, `Project` and what it holds, and its strict JSON mapping, shared with the browser |
+| `regex` | `regex` | The public face: `BytePattern`, `ByteMatcher`, `Engine`, the anchors, `Ambiguity`, the exceptions |
+| | `regex.comb` | Matchers composed in code: `Matcher`, `Matchers`, `MatcherLibrary` |
+| | `regex.internal.syntax` | Pattern text and trees to `Hir`: `Parser`, `Lowering`, `Analysis`, `Normalise`, `Explode` |
+| | `regex.internal.chars` | What every engine shares: `CharClass`, `CodePointSet`, `CaseFolding`, `Words`, `Assertions`, `Backrefs`, `ByteForm`, `Utf8` |
+| | `regex.internal.plan`, `.tree`, `.nfa` | The engines: one-pass `Plan`; `NodeTree`; `Nfa` with `PikeVm`, `FancyBacktracker`, `Backtracker` and the reverse scanner |
+| | `regex.internal` | What the engines share: `Search` (the answer for no match, the strengths of a leading anchor) and `StepBudget` (the backtrackers' budget) |
+| `engine` | tier 0: `engine.text`, `engine.ds3` | Encodings and transcoding; reading DS3 configurations and migrating them |
+| | tier 1: `engine.output` | `OutputSink` and its four sinks |
+| | tier 2: `engine.value` | `TypedValue` and its holders, `StreamSource`, `ByteSource`, codecs, dates, numbers, comparisons |
+| | tier 3: `engine.function`, `format.api`, `engine.pattern` | The functions' contract; the formats' seam; pattern trees lowered to the regex library, printed and keyed |
+| | tier 4: `engine.match`, `engine.report` | `Splitter`, `BinaryCasts`, `MatchResult`; `Message`, `Instrument`, `TraceRecorder` |
+| | tier 5: `engine.graph` | The compiled graph: `CompiledProject` and its nodes |
+| | tier 6: `engine.compile`, `engine.exec` | The compiler; the run (`Run`, `Level`, `Body`, `InputWindow`, `VarRegistry`) |
+| | tier 7: `engine` | `Shapeshifter`, the front door, and `ProjectReader` |
+| `format-json`, `-xml`, `-parquet` | `format.json`, `format.xml`, `format.parquet` | One reader each, behind its `RecordFormat` and Guice module |
+| `pipeline` | `pipeline.doc` | The document as Stroom stores it, and the functions and formats every compile is made against |
+| | `pipeline.function` | The 57 Stroom functions |
+| | `pipeline.locate` | Where an event came from: `InputLocations`, `LineIndex`, the locators |
+| | `pipeline.run` | A run under Stroom: `PipelineRun`, `ShapeshifterReader`, `FilterRun`, `CompiledProjects` and the pool |
+| | `pipeline.preview` | The editor's side: the resource, its service, `PreviewRun` and the samples |
+| | `pipeline` | The two pipeline elements, `ShapeshifterParser` and `ShapeshifterFilter`, and the Guice modules |
+| `xmlbench` | (tests only) | Parity and benchmarks against XSLT and DS3 |
+| `stroom-core-shared` | `stroom.shapeshifter.shared` | `ShapeshifterDoc` and the editor's wire DTOs |
+| `stroom-core-client` | `stroom.shapeshifter.client` | The editor (GWT) |
 
 **Two habits explain what looks odd.** Code is shaped for the JIT: hot methods are kept under
 its inlining size, cold arms are moved behind a call, one method is kept deliberately *over*
@@ -979,6 +1026,23 @@ whose package would be the seam's. The readers' own
 tests name `RecordReader.MAX_DEPTH`. `JsonParseBenchmark`, `XmlParseBenchmark` and
 `ParquetReadBenchmark` wait for the owner's word.
 
+### 6.9 §3 kept as the component guide (2026-12-21)
+
+The last of the cold component work. §3 was checked name by name against the code after S1 to
+S8: every class it names exists, but `Words.assertionHolds`, which S9 made `Assertions.holds`.
+The compile movements name the classes S5 left unnamed (`InputStreams`, `Functions`,
+`CaptureCompiler`, `FieldReads`, `Projections`, `ReaderNotes`), and a table, **Where things
+live**, gives each module's packages from the bottom up, the engine's by the tiers
+`TestEngineLayers` holds. §3 is to be kept true as later steps move things; S15 renames model
+classes it names (`OutputNode`), and changes it with them.
+
+Reviewed independently: every name was found where §3 puts it, and the tier table matches
+`TestEngineLayers`; nine descriptions were short or wrong and are corrected (`InputStreams` is a
+late refusal, not an analysis; one record level per apply; the engine picked at compile, not by
+`ByteMatcher`; the step-budget fallback; possessive and `\G` as fancy; what `Run` and `Body`
+each build; the refusals before emission; the factory and `PipelineRun` in the Stroom flow;
+`source` and `all` matches), and the table gains `xmlbench`, the shared DTOs and the editor.
+
 ## 7. Left alone
 
 | What | Why |
@@ -1025,7 +1089,7 @@ Ruled 2026-12-20: Q2 to Q12 as proposed, recorded in each row; Q1 reopened. Q13 
 | Q4 | **The regex library's unused public surface.** `ByteSpan`/`group(...)`, `trailingAnchor()`/`maxLength()`, `tier()`. Standalone library, or delete dead vocabulary? | Keep `ByteSpan`/`group` (coherent, documented); delete `tier()`; make `trailingAnchor`/`maxLength` package-private unless the engine is to act on them as their javadoc says. **Ruled 2026-12-20, as proposed.** |
 | Q5 | **The seam's name.** `stroom.shapeshifter.engine.format` reads as "the engine's formats" beside `stroom.shapeshifter.format.json`. Rename (to `format.api` or similar), and is a module wanted after all? | Rename only if S8 is being done anyway; no module (§6.1). **Ruled 2026-12-20, as proposed.** |
 | Q6 | **Wire: `conditions` inside `match`, or beside it as the model has it (C32)?** This proposes against design 51 §6.3 and says so. | Beside. It removes the one exception to the single-key rule. If authors should read conditions as qualifying the match, keep the wire and accept the asymmetry. **Ruled 2026-12-20, as proposed.** |
-| Q7 | **Wire: one spelling rule for keys (C33)?** | Yes, once, before release, by scripted migration with a full gate. Which spelling is the owner's. **Ruled 2026-12-20, as proposed.** The spelling rule is proposed to the owner before the change is built. |
+| Q7 | **Wire: one spelling rule for keys (C33)?** | Yes, once, before release, by scripted migration with a full gate. Which spelling is the owner's. **Ruled 2026-12-20, as proposed.** The spelling rule is proposed to the owner before the change is built. **Spelling ruled 2026-12-21: kebab everywhere** (`on-no-match`, `buffer-size`, `case-insensitive`); the option keys migrate, the instruction and function names stand. |
 | Q8 | **Model: a distinct reader-call instruction (C34); `OutputNode` → `Instruction` (C35).** Both reach the editor's 81 files. | Both, in one change with Q6 and Q7, so fixtures and editor move once. **Ruled 2026-12-20, as proposed.** |
 | Q9 | **Scope.** The editor (`stroom.shapeshifter.client`, about 31.7k lines in `stroom-core-client`) and the wire DTOs (`stroom.shapeshifter.shared`, 2.1k lines) are larger than the engine and were not analysed. Is a second analysis wanted? | Yes, as its own note, after Q6–Q8 are ruled, since those decide what the editor edits. **Ruled 2026-12-20, as proposed.** |
 | Q10 | **New package names** `report` and `pattern`, and the new class names (`Winner`, `Matching`, `RecordOffer`, `LaxLevel`, `LevelReport`, `FrameTrace`, `Apply`, `Walks`, `Collections`, `Linker`, `RecordLevels`, `TemplateScope`, `DispatchChecks`, `PipelineRun`). | As listed. `RecordOffer`, not `RecordLevel`: `graph.RecordLevel` exists. **Ruled 2026-12-20, as proposed.** |
