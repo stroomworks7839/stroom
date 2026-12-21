@@ -129,6 +129,143 @@ content. `container_start` and `container_end` quote a field in which the delimi
 <rows><row><f>1</f><f>Smith, Ann</f><f>x</f></row></rows>
 ```
 
+### A pattern tree
+
+`{"pattern": node}` matches a pattern built of named parts rather than written as one regex. It
+matches at the front of the content, as a regex does, and searches where the dispatch searches.
+A node is an object with one of these keys:
+
+| Node | What it matches |
+|---|---|
+| `{"tag": "text"}` | the text, exactly |
+| `{"take_while": "[class]"}` | a run of characters in the class, which may be any a regex writes (`\d` too), at least `min` of them (1 if not said) and at most `max` (no limit if not said) |
+| `{"take_until": "text"}` | everything up to the text, leaving the text; a one-character text that never comes takes the rest of the content, newlines and all, and a longer one fails |
+| `{"take_through": "text"}` | everything up to the text, and the text |
+| `{"take": N}` | N characters of anything, N bytes in a `raw` template |
+| `{"any": true}` | one character of anything, one byte in a `raw` template |
+| `{"regex": "pattern"}` | the regex, with `flags` as a regex match's |
+| `{"ref": "name"}` | the part of that name, from the project's library or the standard one |
+| `{"sequence": [...]}` | each node in turn |
+| `{"choice": [...]}` | the first of the nodes that matches, as a regex's alternation does: a later one where the rest of the tree fails after the first |
+| `{"optional": node}` | the node, or nothing |
+| `{"repeat": node}` | the node, `min` (0 if not said) to `max` times, as many as it can unless `"greedy": false` |
+| `{"peek": node}` | nothing, where the node would match here |
+| `{"not": node}` | nothing, where the node would not match here |
+
+Any node may carry a `label`, which makes what it matched a group the body reads as
+`{"capture": {"label": "name"}}`. Group 0 is the whole match, as a regex's is. A label is used once
+in a tree, the parts its `ref`s name included. A tree has no `advance`.
+
+`peek`, `not`, and a `take_until` of more than one character that is not followed straight away by
+a `tag` of the same text, are matched as a regex's look-arounds are, by backtracking, under the
+budget of steps above.
+
+<!-- example: a-pattern-tree-with-labels -->
+```json project
+{"name": "pairs", "version": 5,
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "body": [{"element": {"name": "pairs", "body": [
+     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "pair", "mode": "line",
+   "match": {"pattern": {"sequence": [{"ref": "identifier", "label": "key"}, {"tag": "="},
+                                      {"take_until": "\n", "label": "value"}, {"tag": "\n"}]}},
+   "body": [{"element": {"name": "pair", "body": [
+     {"attribute": {"name": "key", "body": [{"value-of": {"parts": [{"capture": {"label": "key"}}]}}]}},
+     {"value-of": {"parts": [{"capture": {"label": "value"}}]}}]}}]}]}
+```
+```text input
+user=alice
+host=web01
+```
+```xml output
+<pairs><pair key="user">alice</pair><pair key="host">web01</pair></pairs>
+```
+
+A `ref` names a part. The standard library has these:
+
+| Name | What it matches |
+|---|---|
+| `digits` | one or more of `0` to `9` |
+| `word` | one or more letters, `A` to `Z` either case |
+| `identifier` | a letter or `_`, then letters, digits or `_` |
+| `whitespace` | one or more spaces or tabs |
+| `quotedString` | text in double quotes, the quotes included; there is no escape for a quote within |
+| `octet` | one to three digits |
+| `ipv4` | four octets with a `.` between each |
+| `isoDate` | `yyyy-mm-dd` |
+| `isoDateTime` | an `isoDate`, `T`, and `hh:mm:ss` |
+| `csvField` | a `quotedString`, or everything up to a `,` or the end of the content, which may be nothing |
+
+A project defines its own parts in `patterns`, an object of name to node beside `templates`, and
+any template's tree, or another part, may name them. A part of the project's may not have a
+standard part's name.
+
+<!-- example: a-part-of-the-projects-own -->
+```json project
+{"name": "alerts", "version": 5,
+ "patterns": {"level": {"choice": [{"tag": "ERROR"}, {"tag": "WARN"}]}},
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "body": [{"element": {"name": "alerts", "body": [
+     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "alert", "mode": "line",
+   "match": {"pattern": {"sequence": [{"ref": "level", "label": "level"}, {"tag": " "},
+                                      {"ref": "ipv4", "label": "from"}, {"tag": "\n"}]}},
+   "body": [{"element": {"name": "alert", "body": [
+     {"attribute": {"name": "level", "body": [{"value-of": {"parts": [{"capture": {"label": "level"}}]}}]}},
+     {"value-of": {"parts": [{"capture": {"label": "from"}}]}}]}}]}]}
+```
+```text input
+WARN 10.0.0.1
+ERROR 192.168.1.20
+```
+```xml output
+<alerts><alert level="WARN">10.0.0.1</alert><alert level="ERROR">192.168.1.20</alert></alerts>
+```
+
+A labelled node may say with `as` what its bytes mean, and the body reads the label as that value
+rather than as the bytes:
+
+| `as` | The value |
+|---|---|
+| `uint8`, `int8` | a one-byte integer, unsigned or signed |
+| `uint16le`, `uint16be`, `int16le`, `int16be` | a two-byte integer, little-endian or big-endian |
+| `uint32le`, `uint32be`, `int32le`, `int32be` | a four-byte integer, unsigned or signed, little-endian or big-endian |
+| `int64le`, `int64be` | an eight-byte signed integer, little-endian or big-endian |
+| `float32le`, `float32be`, `float64le`, `float64be` | a four-byte or an eight-byte floating-point number |
+| `varint` | an unsigned varint, seven bits to a byte, as protobuf writes one, of at most ten bytes; one of 2^63 or more reads as negative |
+| `zigzag` | a signed varint, zigzag-encoded, as Avro and protobuf's `sint` write one |
+| `bool8` | one byte, false if it is zero and true if not |
+| `position` | not the bytes but where they start, counted in bytes from the start of the match: on an empty `sequence`, the place it stands |
+
+A node that takes the wrong number of bytes for its cast is absent, not a wrong number. Binary
+input is matched in a `raw` template, where a character is a byte.
+
+<!-- example: labels-read-as-binary-values -->
+```json project
+{"name": "readings", "version": 5,
+ "source": {"encoding": "raw"},
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "body": [{"element": {"name": "readings", "body": [
+     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rec"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "reading", "mode": "rec",
+   "match": {"pattern": {"sequence": [{"take": 2, "label": "value", "as": "uint16be"},
+                                      {"sequence": [], "label": "at", "as": "position"},
+                                      {"take": 1, "label": "ok", "as": "bool8"}]}},
+   "body": [{"element": {"name": "reading", "body": [
+     {"attribute": {"name": "ok", "body": [{"value-of": {"parts": [{"capture": {"label": "ok"}}]}}]}},
+     {"attribute": {"name": "at", "body": [{"value-of": {"parts": [{"capture": {"label": "at"}}]}}]}},
+     {"value-of": {"parts": [{"capture": {"label": "value"}}]}}]}}]}]}
+```
+```text input hex
+010201 000500
+```
+```xml output
+<readings><reading ok="true" at="2">258</reading><reading ok="false" at="2">5</reading></readings>
+```
+
 ### All of it
 
 `"match": "all"` takes all the content it is handed, as group 0. It is for a mode that should
@@ -137,7 +274,7 @@ take what it is handed whole, whatever it is.
 ### A match sequence
 
 Binary records are framed by their own lengths. `{"parts": [...]}` matches a sequence of parts:
-`pattern` (a regex or a pattern tree), and three framing verbs:
+`pattern` (a regex or a [pattern tree](#a-pattern-tree)), and three framing verbs:
 
 | Part | What it does |
 |---|---|

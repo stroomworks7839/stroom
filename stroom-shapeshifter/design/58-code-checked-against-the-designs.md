@@ -1,8 +1,7 @@
 # Design 58 — The code checked against the designs
 
 Status: check done 2026-12-20 (design 57 pass 2); §5.1 ruled 2026-12-20, every question as
-proposed (§5.2). Steps 1 to 4 are built (§5.3, §5.5, §5.6, §5.7, 2026-12-20 and 21); step 5
-is not.
+proposed (§5.2). Steps 1 to 5 are built (§5.3, §5.5 to §5.8, 2026-12-20 and 21).
 
 ## 1. Why, and how
 
@@ -315,3 +314,26 @@ named in `Instrument.onDeclared`; a parameter's or declaration's row takes no ho
 lights nothing; and `ShapeshifterTrace.Declared` has its javadoc. Not changed: `role="status"`
 implies polite and atomic, and the extra attributes are kept as the other live regions here keep
 them; and the stale state is said once for each edit-and-run, which is as often as it changes.
+
+### 5.8 Step 5, built (2026-12-21)
+
+- **K13 (Q10)** `docs/03-matches-and-conditions.md` gains "A pattern tree", between the delimiter
+  and "All of it": the node vocabulary as `PatternJson` reads it, `label` and how a body reads
+  one, `ref` with the standard library's ten names (`Matchers.standardLibrary`), the project's own
+  `patterns` and the rule that none may take a standard name, and `as` with every `BinaryCast`
+  name. Three examples, each run by `TestDocs`: labels in a key=value line
+  (`a-pattern-tree-with-labels`), a project part beside a standard one
+  (`a-part-of-the-projects-own`), and labels read as a big-endian integer, a position and a truth
+  in a `raw` template (`labels-read-as-binary-values`). The match sequence's table links to it.
+  The rest of K13's list, the match sequence and its verbs, the step budget's FATAL, and which
+  matches search, was already in docs/03.
+
+**The review.** Nothing in the section was wrong; several simplifications would have tripped an
+author, and are now said: a one-character `take_until` that never comes takes the rest of the
+content where a longer one fails (and so `csvField`'s last field); a label is used once in a tree,
+its parts included; `peek`, `not` and an unfused multi-character `take_until` are look-arounds
+under the step budget; `choice` is an alternation; `take_while`'s `max`, `quotedString`'s want of
+an escape, `position` in bytes, a varint's ten bytes and sign, and the endianness of every cast
+row. **Found, not changed:** `PatternJson` accepts `min`, `max`, `greedy` and `flags` on any node
+and ignores them where they do not apply (`{"tag": "x", "min": 2}`); a code gap, left for the
+owner.
