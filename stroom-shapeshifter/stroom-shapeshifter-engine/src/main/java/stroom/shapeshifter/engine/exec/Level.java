@@ -1980,8 +1980,8 @@ final class Level {
     // window onto longer input does it say the answer is provisional (design 54 §5). Only for content
     // that was not empty: match() returns at once on empty content, running nothing, and this would
     // read the last run's flag; the stream loop never attempts on an empty window. Asked here, of the
-    // template, and not recorded by match(): the recording grew match() until its regex arm stopped
-    // inlining into the dispatch loop, as regexMatch's 3d form once did (design 54 B2).
+    // template, and not recorded by match(): the recording grew match() until regexMatch stopped
+    // inlining into it, as regexMatch's own 3d form once did (design 54 B2).
     private boolean ranOut(final CompiledTemplate template) {
         return switch (template.match()) {
             case final CompiledMatch.Delimiter ignored -> splitCutShort[0];
@@ -2015,9 +2015,10 @@ final class Level {
         // Each group as the source makes it: a copy over the window, a slice over a value
         // (design 37 §5, 3c). Not one span with the groups as ranges of it (3d): that read
         // win_sec −6% to −10% and log_sessions −3% against this, six rounds of six — the span
-        // logic took this method from 177 to 261 bytes and the match arm stopped inlining into
-        // the dispatch loop, and a root regex's many groups became slices at sites tuned for
-        // whole values. The splitter keeps the span rule, where it won.
+        // logic took this method from 177 to 261 bytes and it stopped inlining where it is
+        // called, and a root regex's many groups became slices at sites tuned for
+        // whole values. The splitter keeps the span rule, where it won. TestMethodSizes holds this
+        // method, and match(), at their sizes.
         final int groupCount = regex.pattern().groupCount() + 1;
         final TypedValue[] groups = new TypedValue[groupCount];
         for (int i = 0; i < groupCount; i++) {
@@ -2086,7 +2087,8 @@ final class Level {
             // BinaryCasts.TRUNCATED: the
             // loop is a dispatcher with one failure test, kept under the JIT's hot-method size
             // so it inlines into the match (design 38 §8's census of this path), and each verb
-            // is a small method that inlines into it where it is hot.
+            // is a small method that inlines into it where it is hot. TestMethodSizes holds it
+            // under.
             cursor = switch (part) {
                 case final CompiledMatch.CompiledPart.Pattern pattern ->
                     patternPart(pattern, data, cursor, from, to, groups, encoding, source);
@@ -2230,7 +2232,8 @@ final class Level {
         // This method is kept whole, and so above the JIT's hot-method size, on purpose: inlined
         // into the level's match loop it crowds the regex match itself out of that compilation
         // ("already compiled into a big method"), which read regex_lines 20% down when the
-        // key-value pair was moved out of line to let it inline (2026-09-15).
+        // key-value pair was moved out of line to let it inline (2026-09-15). TestMethodSizes
+        // holds it there.
         for (final CompiledCapture capture : compiledTemplate.captures()) {
             if (capture.source() instanceof final CompiledCapture.Source.KeyValue keyValue) {
                 // The pair goes into the map the capture names (design 35 §5): the key read out

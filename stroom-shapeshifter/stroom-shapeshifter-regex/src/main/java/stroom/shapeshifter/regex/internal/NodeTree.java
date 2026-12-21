@@ -271,6 +271,7 @@ public final class NodeTree {
         /// 330 bytecodes — over C2's `FreqInlineSize` of 325 — and it stopped inlining into
         /// `ByteMatcher.runLinear`, costing every tree search 6–11% (design 06 §1). Splitting
         /// the predicate out keeps both halves under the threshold; the JIT inlines this one back.
+        /// `TestMethodSizes` holds both under it.
         ///
         /// A first-byte table exists only for a non-nullable pattern, so minLength >= 1 caps the
         /// caller's loop at to - 1: at == to is unreachable and the read is in bounds (the D37

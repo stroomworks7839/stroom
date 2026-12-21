@@ -238,7 +238,8 @@ final class Body {
     /// §8, 7d) — dispatch here, in a loop small enough for what it calls to inline into it; the
     /// fourteen hot nowhere are behind one call, so they stop counting against its budget. A
     /// choose, an element and an attribute are hot only on one row each and their arms are
-    /// calls, which keeps the dispatcher under the hot-method size.
+    /// calls. The loop is over the hot-method size itself and inlines into nothing, which it
+    /// need not: it is what its arms inline into. `TestMethodSizes` holds it at its size.
     void body(final CompiledOp[] ops,
               final MatchResult match,
               final int matchCount,
@@ -1567,7 +1568,10 @@ final class Body {
 
         // Content converted, or handed to candidates chosen by the encoding it is in (design 50's
         // encoding review, step C), is handed out of line: a project that does neither pays this
-        // test, and this method stays small enough to inline.
+        // test. That kept this method under the hot-method size, at 289 bytecodes, where design 37
+        // 7d had seen it inline hot; design 51 took it over (328; 335 today), and it no longer
+        // inlines into the loop. Taking it back under is design 55
+        // S12's; `TestMethodSizes` holds it where it is until then.
         if (op.hands()) {
             applyHanded(op, match, content, selected == content ? null : selected, out, parentBase,
                     inheritedIgnoreErrors, depth);
