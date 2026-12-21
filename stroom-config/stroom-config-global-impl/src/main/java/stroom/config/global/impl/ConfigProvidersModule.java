@@ -847,10 +847,10 @@ public class ConfigProvidersModule extends AbstractModule {
     @Generated("stroom.config.global.impl.GenerateConfigProvidersModule")
     @Provides
     @SuppressWarnings("unused")
-    stroom.shapeshifter.pipeline.ShapeshifterConfig getShapeshifterConfig(
+    stroom.shapeshifter.pipeline.run.ShapeshifterConfig getShapeshifterConfig(
             final ConfigMapper configMapper) {
         return configMapper.getConfigObject(
-                stroom.shapeshifter.pipeline.ShapeshifterConfig.class);
+                stroom.shapeshifter.pipeline.run.ShapeshifterConfig.class);
     }
 
     @Generated("stroom.config.global.impl.GenerateConfigProvidersModule")

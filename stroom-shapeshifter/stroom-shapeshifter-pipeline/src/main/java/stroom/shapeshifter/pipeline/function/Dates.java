@@ -17,7 +17,6 @@
 package stroom.shapeshifter.pipeline.function;
 
 import stroom.meta.shared.Meta;
-import stroom.pipeline.state.MetaHolder;
 import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.util.date.DateFormatterCache;
@@ -41,8 +40,7 @@ final class Dates {
     /// when a `MetaHolder` is reachable and has meta, now otherwise, which is
     /// `FormatDate.getBaseTime`'s rule.
     static Instant baseTime(final FunctionContext context) {
-        final MetaHolder holder = context.service(MetaHolder.class);
-        final Meta meta = holder == null ? null : holder.getMeta();
+        final Meta meta = Holders.meta(context);
         return meta == null ? Instant.now() : Instant.ofEpochMilli(meta.getCreateMs());
     }
 

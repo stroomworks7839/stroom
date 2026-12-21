@@ -23,6 +23,7 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactory;
 
 import org.junit.jupiter.api.Test;
 import org.xml.sax.InputSource;

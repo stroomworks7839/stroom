@@ -52,7 +52,7 @@ abstract class ManifestFunction extends StroomFunction {
                 }
                 try {
                     if (last == null || streamId != lastStreamId) {
-                        final DataService dataService = context.service(DataService.class);
+                        final DataService dataService = Holders.dataService(context);
                         if (dataService == null) {
                             return null;
                         }

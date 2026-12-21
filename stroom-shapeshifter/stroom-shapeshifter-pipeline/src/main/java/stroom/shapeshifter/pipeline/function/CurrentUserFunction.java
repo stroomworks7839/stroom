@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-import stroom.pipeline.state.CurrentUserHolder;
 import stroom.security.api.UserIdentity;
 import stroom.shapeshifter.engine.function.FunctionCall;
 import stroom.shapeshifter.engine.function.FunctionContext;
@@ -35,8 +34,7 @@ public final class CurrentUserFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final CurrentUserHolder holder = context.service(CurrentUserHolder.class);
-            final UserIdentity user = holder == null ? null : holder.getCurrentUser();
+            final UserIdentity user = Holders.currentUser(context);
             if (user == null) {
                 return null;
             }

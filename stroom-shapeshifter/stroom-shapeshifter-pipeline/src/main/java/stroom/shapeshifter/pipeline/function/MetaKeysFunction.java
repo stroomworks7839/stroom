@@ -34,7 +34,7 @@ public final class MetaKeysFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final MetaDataHolder holder = context.service(MetaDataHolder.class);
+            final MetaDataHolder holder = Holders.metaData(context);
             if (holder == null) {
                 return null;
             }

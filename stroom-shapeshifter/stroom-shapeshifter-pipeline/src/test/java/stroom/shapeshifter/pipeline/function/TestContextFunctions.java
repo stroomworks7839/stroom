@@ -40,9 +40,6 @@ import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.value.TypedValue;
-import stroom.shapeshifter.pipeline.PipelineState;
-import stroom.shapeshifter.pipeline.RunLocations;
-import stroom.shapeshifter.pipeline.ShapeshifterFunctionModule;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -126,7 +123,7 @@ class TestContextFunctions {
     private static final Map<String, FunctionDefinition> BY_NAME = new HashMap<>();
 
     static {
-        ShapeshifterFunctionModule.groupB().forEach(d -> BY_NAME.put(d.name(), d));
+        StroomFunctions.needingThePipeline().forEach(d -> BY_NAME.put(d.name(), d));
     }
 
     private final Fixed context = new Fixed();
@@ -150,14 +147,14 @@ class TestContextFunctions {
     }
 
     @Test
-    void groupBIsThirtyUnderStroomsNamesWithTheirPurities() {
+    void thePipelinesFunctionsAreThirtyUnderStroomsNamesWithTheirPurities() {
         assertThat(BY_NAME).hasSize(30);
         assertThat(BY_NAME.get("put").purity()).isEqualTo(Purity.IMPURE);
         assertThat(BY_NAME.get("log").purity()).isEqualTo(Purity.IMPURE);
         assertThat(BY_NAME.get("add-meta").purity()).isEqualTo(Purity.IMPURE);
         assertThat(BY_NAME.get("link").purity()).isEqualTo(Purity.PURE);
         assertThat(BY_NAME.get("feed-name").purity()).isEqualTo(Purity.CONTEXT);
-        assertThat(ShapeshifterFunctionModule.all()).hasSize(57);
+        assertThat(StroomFunctions.all()).hasSize(57);
     }
 
     @Test

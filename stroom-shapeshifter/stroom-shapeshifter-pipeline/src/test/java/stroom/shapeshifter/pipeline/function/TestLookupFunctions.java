@@ -30,7 +30,6 @@ import stroom.pipeline.shared.data.PipelineReference;
 import stroom.pipeline.state.MetaHolder;
 import stroom.shapeshifter.engine.function.FunctionCall;
 import stroom.shapeshifter.engine.value.TypedValue;
-import stroom.shapeshifter.pipeline.ElementServices;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

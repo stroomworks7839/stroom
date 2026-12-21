@@ -24,7 +24,7 @@ import stroom.shapeshifter.engine.function.Arguments;
 import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.value.TypedValue;
-import stroom.shapeshifter.pipeline.ShapeshifterFunctionModule;
+import stroom.shapeshifter.pipeline.function.StroomFunctions;
 
 import net.sf.saxon.expr.XPathContext;
 import net.sf.saxon.om.Item;
@@ -94,7 +94,7 @@ class TestStroomFunctionsVersusSaxon {
     private static final Map<String, FunctionDefinition> VARIANTS = new HashMap<>();
 
     static {
-        ShapeshifterFunctionModule.groupA().forEach(d -> VARIANTS.put(d.name(), d));
+        StroomFunctions.needingNothing().forEach(d -> VARIANTS.put(d.name(), d));
     }
 
     @TestFactory

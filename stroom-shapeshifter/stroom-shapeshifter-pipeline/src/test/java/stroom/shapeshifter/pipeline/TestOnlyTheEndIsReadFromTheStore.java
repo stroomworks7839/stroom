@@ -26,6 +26,7 @@ import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.pipeline.run.StoreSource;
 
 import org.assertj.core.api.Assumptions;
 import org.junit.jupiter.api.Test;

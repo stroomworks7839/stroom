@@ -34,6 +34,7 @@ import stroom.pipeline.shared.data.PipelineDataUtil;
 import stroom.pipeline.writer.TextWriter;
 import stroom.pipeline.writer.XMLWriter;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactory;
 import stroom.util.shared.ElementId;
 import stroom.util.shared.Severity;
 import stroom.util.shared.StoredError;

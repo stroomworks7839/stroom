@@ -49,7 +49,7 @@ public final class MetaAttributeFunction extends StroomFunction {
                 }
                 try {
                     if (attributes == null) {
-                        final DataService dataService = context.service(DataService.class);
+                        final DataService dataService = Holders.dataService(context);
                         final Meta meta = Holders.meta(context);
                         if (dataService == null || meta == null) {
                             return null;

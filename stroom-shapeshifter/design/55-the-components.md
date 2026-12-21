@@ -350,10 +350,10 @@ stands apart.
 | C2 | The engine's root package is both top and bottom. (*closed by S4, §6.3*) | K1, K2. `value/package-info` says `value` "depends on nothing above the model"; `output/package-info` describes depending "on the root package's sink contract"; the root's own says `Severity` lives there (it is in `config`). | structural |
 | C3 | `Codecs` is in `match` and is a value-level utility. (*closed by S4, §6.3*) | K3, K4. `match/package-info` says the package "depends on nothing above `value`". | structural |
 | C4 | `match` is not a component. (*closed by S4: `Codecs` and `PatternKey` moved out, `BinaryCasts` in, §6.3*) | `Codecs` and `PatternKey` have nothing to do with matching at run time and `exec` uses neither; the code that makes a match from a `CompiledMatch`, and `BinaryCasts`, live in `exec`. | local |
-| C5 | `pipeline` ⇄ `pipeline.function`. | K6. | structural, small |
+| C5 | `pipeline` ⇄ `pipeline.function`. (*Closed by S7, §6.7*) | K6. | structural, small |
 | C6 | The format seam is wider than it says, and its name misleads. (*`function` and root edges closed by S4; the name is Q5, §6.3*) | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
 | C7 | Regex internals lean on each other by accident. (*closed by S6 and S9, §6.6*) | `NodeTree`, `PikeVm` and both backtrackers return `PlanRunner.NO_MATCH`; `NodeTree` borrows `Nfa.ANCHOR_*`; `Reverse` asks `NfaCompiler.byteSafe`. Public `BytePattern.analyse`/`ambiguities()` return `internal.Analysis.Violation`. K5. | local |
-| C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4; the rest stands, §6.3*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
+| C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4, §6.3; `ProjectNotes` untrue and `FilterRun` standing, §6.7; the rest stands*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
 
 ### 4.3 Facts with more than one source
 
@@ -380,7 +380,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 | C19 | About twenty hand-written recursive body walks in `compile`. (*closed by S5 for the stateless walks, §6.5*) | `instanceof OutputNode.Holder` recursion in `Reads` (7), `RootPlanner` (3), `BytesParams`, `BodyCompiler`, `ReaderNotes`, `MatchCompiler` (2 each), `TemplateUses`, `StructureCheck`. | local |
 | C20 | The two structured sinks duplicate their namespace bookkeeping. | `checkNotRebinding` and `declare` textually identical in `XmlByteSink` and `SaxEventSink`; `inScope`, `append`, `current` equal but for comments. | local |
 | C21 | The readers duplicate their shared half. | `JsonReader` and `XmlReader`: the same constructors, pick-unpacking loop, `open` body and `MAX_DEPTH`; `JsonRecords` and `XmlRecords`: the same `endTag`/`closed`. `XmlRecords` takes 13 positional arguments, five of them arrays indexed by pick. | local |
-| C22 | The pipeline launches a run three ways and lists its functions three times. | `ShapeshifterReader.runInto` ≡ `PreviewRun.streamed` (copy, run, "not run: warnings then why"); the binary-format refusal written twice; parser and filter share about 75 near-identical lines; each function appears as an import, a `bindFunction` and a `new X()`, grouped by delivery phase ("Group B (phase 3)"). | local |
+| C22 | The pipeline launches a run three ways and lists its functions three times. (*Closed by S7, §6.7*) | `ShapeshifterReader.runInto` ≡ `PreviewRun.streamed` (copy, run, "not run: warnings then why"); the binary-format refusal written twice; parser and filter share about 75 near-identical lines; each function appears as an import, a `bindFunction` and a `new X()`, grouped by delivery phase ("Group B (phase 3)"). | local |
 
 ### 4.5 Large classes and flat packages
 
@@ -391,7 +391,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 | C25 | `compile`'s large classes each mix jobs. (*closed by S5 but for `ReferenceCheck` (Q12), §6.5*) | `BodyCompiler` (1,289): emitter, linker, record-level planner (`recordLevel` alone is 167 lines with nine parallel lists), model analysis. `Interner` (322): 60 lines of name table and the rest mutable per-template scope, under a javadoc that says "a builder and nothing else". `Compiler` (594): about 330 lines are passes, not pipeline. `TemplateUses`: a record with seven unrelated statics. `ReferenceCheck` (1,400): one deliberate walk feeding five judges over 35 fields. | structural, compile-internal |
 | C26 | `regex.internal` is 28 classes in six roles, flat; `NodeTree` (1,288) is four units. (*closed by S9, §6.6*) | `NodeTree` holds shared types, the machine, a compiler and 16 node classes; it is the only engine whose compiler and executor share a file. `package-info` names "four machines" (there are six executors). | structural |
 | C27 | `TypedValue` (1,621) promises a uniform contract that half its variants refuse. | The header says "no switch over the hierarchy remains"; `Stream`, `Events` and the collections throw or answer null from the conversions, inconsistently (a stream asked for text throws, asked for a number answers null), and main code holds about 150 `instanceof`/`case` tests on the variants. Really two families: readable scalars, and holders that can occupy a slot. | structural |
-| C28 | The pipeline's root package is five subsystems, flat, and three classes mix jobs. | 38 classes. `ShapeshifterReader` (780): `XMLReader` adapter, choosing the reading, launching a run, SAX locating, reporting, a re-encoding stream. `LineIndex` (851): index, counting strategies, three stream taps. `XmlRecords` (1,106, `format-xml`): protocol, walk, passing, record and value building, places. `ShapeshifterResourceImpl` holds the editor's logic, against resource → service layering. | structural |
+| C28 | The pipeline's root package is five subsystems, flat, and three classes mix jobs. (*The pipeline's half closed by S7, §6.7; `XmlRecords` is S8's*) | 38 classes. `ShapeshifterReader` (780): `XMLReader` adapter, choosing the reading, launching a run, SAX locating, reporting, a re-encoding stream. `LineIndex` (851): index, counting strategies, three stream taps. `XmlRecords` (1,106, `format-xml`): protocol, walk, passing, record and value building, places. `ShapeshifterResourceImpl` holds the editor's logic, against resource → service layering. | structural |
 | C29 | `OutputJson` is two very long functions kept complete by a run-time guard. | A 254-line `readOutput` switch and a 230-line `writeOutput` chain; an instruction omitted from the writer compiles and fails only when written. | local |
 
 ### 4.6 Performance constraints that nothing enforces
@@ -424,7 +424,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 | C38 | Stale javadoc and history-first comments. (*closed by S3, §6.4*) | Regex: `BytePattern` and `Encoding` say only UTF-8 exists; `Hir` likewise; an orphaned comment on `ByteMatcher.matched`; `Engine`'s javadoc narrates D26–D32 per constant. Graph: `CompiledTemplate` cites `#of`, which does not exist; `CompiledOp` says references are not compiled. Config: `Project` describes versions 3 and 4 (the compiler tests `>= 5`); `id().toString()` on a `String`. Exec: `Run.dispatchInput` says classify and any roots "work chunk at a time" (refused since W11); several class docs narrate what the code used to be. Pipeline: three comments written in the future tense about phases long done. | cosmetic |
 | C39 | Convention drift. (*closed by S3, §6.4*) | `regex/Encoding.java` has no copyright header; the `package-info` files use block javadoc where the standard is `///`; about 19 pipeline and format tests and three `exec` tests are `*Test` not `Test*`; `BodyCompiler`, `NodeTree` and `Replacer` break the fields/methods/nested-types order. | cosmetic |
 | C40 | D35's sentence on instrumentation does not describe the code. | D35: "Decoration is a compile *option* that produces different nodes in the same graph". The code: no `compile` or `graph` file mentions `Instrument`; one is passed to each `Shapeshifter.run` and consulted at run time (`Level`'s `traced`, `Body.watchedBody`). There is no wrapper layer, so the ruling's prohibition holds; its description does not. | observation; Q1 *Superseded by design 57 §5.1 Q4 (2026-12-20): an instrument is a run parameter and the compiled graph is the same watched or not; D35's sentence to be reworded to that (ruled; done 2026-12-20, 00-decisions D35, as design 58 §3 found), its two-layer rule unchanged.* |
-| C41 | Smaller design points. | `MessageLog extends ArrayList` and overrides only `add`/`addAll`. The run's record count lives in `FunctionRuntime`. Editor notes (`WholeNode`, `KeptRecord`, `ReaderNote`, warnings) are four of `CompiledProject`'s 13 constructor arguments. `Apply.link` and `CallTemplate.link` are public mutators. Five `compile` overloads repeated on `Compiler` and `Shapeshifter`. `Services` is a by-class locator (27 `context.service(X.class)` calls, each with its own null handling). Ten function classes only pass constants to a base. `ByteMatcher.groupString` always decodes UTF-8 (latent; its one caller is always UTF-8). | local to cosmetic |
+| C41 | Smaller design points. (*The by-class locator's calls closed by S7, §6.7; the rest stands*) | `MessageLog extends ArrayList` and overrides only `add`/`addAll`. The run's record count lives in `FunctionRuntime`. Editor notes (`WholeNode`, `KeptRecord`, `ReaderNote`, warnings) are four of `CompiledProject`'s 13 constructor arguments. `Apply.link` and `CallTemplate.link` are public mutators. Five `compile` overloads repeated on `Compiler` and `Shapeshifter`. `Services` is a by-class locator (27 `context.service(X.class)` calls, each with its own null handling). Ten function classes only pass constants to a base. `ByteMatcher.groupString` always decodes UTF-8 (latent; its one caller is always UTF-8). | local to cosmetic |
 
 ---
 
@@ -496,15 +496,15 @@ once `NO_MATCH` and the anchor constants have a neutral home. K5 stays (§7).
 
 | Package | After |
 |---|---|
-| `pipeline` | elements and wiring: `ShapeshifterParser`, `ShapeshifterFilter`, `TextTargets`, the Guice modules, `ShapeshifterConfig`, `ShapeshifterServices`, **new** `ConfiguredDocument` |
-| `pipeline.doc` **new** | store, serialiser, parser factory and pool, `CompiledProjects`, `StroomFunctionLibrary`, `StroomFormats` |
-| `pipeline.run` **new** | **new** `PipelineRun` (the launcher), `ShapeshifterReader` (the `XMLReader` adapter and reporting), `FilterRun`, `BoundedPipe`, `EventImage`, `InputCopy`, `CopyPlace`, `StoreSource` |
+| `pipeline` | elements and wiring: `ShapeshifterParser`, `ShapeshifterFilter`, `TextTargets`, the Guice modules, **new** `ConfiguredDocument` |
+| `pipeline.doc` **new** | store, serialiser, `StroomFunctionLibrary`, `StroomFormats` |
+| `pipeline.run` **new** | **new** `PipelineRun` (the launcher), `ShapeshifterReader` (the `XMLReader` adapter and reporting), `FilterRun`, `BoundedPipe`, `EventImage`, `InputCopy`, `CopyPlace`, `StoreSource`, the parser factory and pool, `CompiledProjects`, `ShapeshifterServices`, `ShapeshifterConfig` (as built, §6.7) |
 | `pipeline.locate` **new** | `InputLocations`, `LineIndex` and the counting and taps split from it, `AskedLocator` (the reader's), and the filter's `LiveLocator` (design 56 L2) |
 | `pipeline.preview` **new** | `ShapeshifterResourceImpl` (thin), **new** `ShapeshifterEditorService`, `PreviewRun`, samples, `ShownText`, `TraceChars`, `ProjectNotes` |
 | `pipeline.function` | the 57 functions, one list (`StroomFunctions.all()`); **+** what a function may ask for: `RunLocations` (an interface), `PipelineState`, `PipelineReferences`, `ElementServices`, the function modules |
 
-`pipeline` → `run` → `locate`; `preview` → `run`; everything → `function`; `function` →
-nothing in the module. K6 is gone.
+`pipeline` → `preview` → `run` → `locate`; everything → `function` and `doc`; `function` and
+`doc` → nothing in the module. K6 is gone.
 
 ### 5.4 Unchanged
 
@@ -535,7 +535,7 @@ steps do not depend on it unless stated.
 | **S4** Break the cycles by moving types. **Done 2026-12-21** (§6.3) | C2, C3, C4, C6, part of C8 | `OutputSink` → `output`. `Codecs` → `value`. `Message`, `Instrument`, `TraceRecorder` → `report`. `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` → `pattern`. `BinaryCasts` → `match`. `UNLOCATABLE` declared on `FunctionContext`, `Instrument`'s aliasing it. `RecordFormat.SIGNATURE` to the compiler that uses it and `refuseNamesOf` to the caller holding both registries. Then a layering test in the style of `TestFormatSeam` that reads the engine's class files and fails on any upward reference, so the order in §5.1 is enforced, not described. | No method body changes, so no inlining change is expected (inferred; confirm with S2 and one `PrintInlining` diff). Public API: about 20 import lines in the pipeline, more in tests and xmlbench. `BinaryCasts`, `PatternCompiler` and its `Compiled` record become public. | Functional gate; the new layering test; stage (1). |
 | **S5** `compile`'s classes by job. **Done 2026-12-21** (§6.5) | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
 | **S6** Regex: name the route, one compile path. **Done 2026-12-21 but for the `Route`** (§6.6), which waits with the hot steps | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
-| **S7** The pipeline's packages and its one launcher | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
+| **S7** The pipeline's packages and its one launcher. **Done 2026-12-21** (§6.7) | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
 | **S8** The readers' shared half | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
 | **S10** `Run` composes; run constants stop travelling | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces nine ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
@@ -791,6 +791,122 @@ refusal; untrue counts and an untrue member in this section; "violations" left i
 `Analysis` and `PlanCompiler`; `Ambiguity` missing from the public package's shared vocabulary;
 `compile`'s doc still saying only UTF-8 is lowered; a history note in `Search`'s doc; and
 `Assertions`' alignment and missing parameter docs.
+
+### 6.7 S7, built (2026-12-21)
+
+**The packages.** The module's 38 root classes are in six packages, as §5.3 but for where three
+classes sit, and every reference between them points down: `function` and `doc` at the bottom,
+then `locate`, `run`, `preview`, and the elements and wiring on top. The deviations, each to
+keep the order acyclic:
+
+- **The parser factory, its pool and `CompiledProjects` are in `run`, not `doc`.** The factory
+  makes a `ShapeshifterReader`, and the reader holds the `CompiledProjects`; in `doc` they made
+  `doc` ⇄ `run`. `doc` keeps the store, the serialiser, `StroomFunctionLibrary` and
+  `StroomFormats`, and uses nothing else of the module.
+- **`ShapeshifterServices` and `ShapeshifterConfig` are in `run`, not `pipeline`.** The preview
+  makes its runs' services as the elements do, and `pipeline` installs the preview's resource,
+  so in `pipeline` they made `pipeline` ⇄ `preview`. The configuration's one setting is the
+  run's spill limit, which the services read. `AppConfig`, the generated `ConfigProvidersModule`
+  (regenerating it writes the same lines) and `TestConfigMapper` import it from there.
+- **`StroomFunctionLibrary` stays in `doc`**, and the function modules name it only as code in
+  their docs: `function` uses nothing of the module.
+
+`TestPipelineLayers` holds the order, as `TestEngineLayers` holds the engine's: it reads the
+module's class files, gives each package a tier, and fails on a reference beside or above, or a
+package with no tier. It reads the constant pool itself, as `TestInternalLayers` does, the
+engine's `ClassReferences` being out of this module's reach. Doc links that would have been the
+only upward edges (`StroomFormats` and `UploadedSamples` to `ShapeshifterModule`,
+`ElementServices` to `ShapeshifterServices`) were reworded. Each new package has a
+`package-info`. A reference that is only a compile-time constant, which javac copies in, leaves
+nothing in the constant pool and is not seen; none crosses upward today.
+
+What became public to cross a package: the classes the elements, the preview and the run use of
+the packages below them (`PipelineRun` with `Outcome`, `NotRun` and `copied`, its `into` and
+`refusedBinary` staying in `run`; `FilterRun` with its constructor, `input`, `finish`, `abandon`
+and `PIPE_CAPACITY`, which moved to it from `ShapeshifterFilter`, whose pipe it sizes;
+`CopyPlace` with `ALONE` and `in`; `EventImage`'s constructors; `InputLocations` with `Lines`,
+`Position`, `bound`, `currentPosition` and `positionOf`; `LineIndex` with `of`, `reading` and
+`SPACING`; `AskedLocator` with `attach` and `detach`; `LiveLocator` with `at`; `ElementServices`'
+constructor and `put`; and the store's, pool's and resource's implementations for the modules
+that bind them); and, for tests in another package, `ShapeshifterReader.choose` with `Chosen`,
+and `LineIndex.heldBytes`.
+Tests moved with their class; `TestStreamingMemory` went to `locate` and its surrogate-pair case
+to `TestShapeshifterReader`, with the line index's memory test, which drives the reader's run;
+`TestRunLocations` folded into `TestLineIndex`; `TestShapeshifterFormats` went to `preview`.
+
+**One launcher.** `run.PipelineRun` is the one place a run over a copy of the input is made:
+copy, then run or say why not (the compile's warnings, the copy's messages, then the reason),
+then close and the copy's closing messages, in that order (`copied`); and the reader's run over
+a line index into a SAX or character sink (`into`). `ShapeshifterReader.runInto` and
+`parseLive` and `PreviewRun.streamed` use it; the binary-format refusal is written once
+(`refusedBinary`), for the reader and the filter. The four tests that pin the order of
+`runInto`'s messages pass unchanged, and `TestPipelineRun` holds `copied`'s two paths and the
+refusal. One order did change: the reader writes the empty document before it reports a binary
+refusal, as the filter always did. A handler that will not take the document still fails the
+parse with its `SAXException`, as at HEAD. The reader's `OutputErrorHandler` and `EXCERPT_LENGTH`,
+never used, are deleted.
+`FilterRun` still runs through `reader.runInto`, which `TestFilterRun` overrides to make a run
+fail, so C8's `FilterRun` edge stands.
+
+**One document.** `ConfiguredDocument` holds what the parser and the filter shared, about 75
+lines each: the document and its references, the name pattern, the injected code, the pool item
+and borrowing it, the check of the text targets, and the services for a run. The
+`@PipelineProperty` setters stay on each element, delegating. The parser is 176 lines, from 254;
+the filter 314, from 382. **One fix came with it**: the parser gave its pool item back without
+forgetting it, so a stream whose document had gone since the last gave the last stream's item
+back a second time; the filter forgot it, and `giveBack` now does for both.
+`TestConfiguredDocument` holds that, the replay of a compile's errors, and stepping's edit kept
+out of the pool.
+
+**The editor service.** `ShapeshifterResourceImpl` keeps fetch, update and create, and passes
+the editor's calls to `ShapeshifterEditorService` (validate, pattern info, explode, preview,
+forget a sample, the library, encodings, formats, functions and print). It is 141 lines, from
+304. `TestShapeshifterResourceEndpoints` is `TestShapeshifterEditorService`, and
+`TestShapeshifterResourceImpl` holds the resource's own part: the uuid check on update, and every
+editor call passed on unchanged.
+
+**The functions, listed once.** `function.StroomFunctions` lists the 57 functions by what each
+needs: nothing (23), the pipeline (30), reference data or the network (4), and `all()`.
+`ShapeshifterFunctionModule` binds `all()`; the tests that named the three groups read the same
+lists. **`Holders` has a typed accessor for every service** a function asks for (`metaHolder`,
+`feedProperties`, `referenceData`, `httpClients`, `runLocations` and the rest), and the 26
+`context.service(X.class)` calls in the function classes are gone.
+
+**`RunLocations` is an interface**, in `function`, which `LineIndex` implements: the run hands
+its line index to the functions as itself, and the wrapper class is gone.
+
+**`LineIndex` in three.** `LineIndex` (606 lines, from 938) keeps the index; `LineCounts` holds
+`Count`, `step` and the counting strategies together, as the S7 row asks, `step` running per
+input byte; `LineTaps` the stream taps. Compiled before and after, `step` and the strategies'
+methods differ only in their owner's name, and the taps only in reaching the index through a
+field rather than an outer `this`.
+
+**Not true: `ProjectNotes` walks four `graph` node types** (C8). It already reads
+`CompiledProject`'s `readerNotes()`, `wholeNodes()` and `keptRecords()`, and is unchanged.
+
+**The build file.** Each dependency says why it is there. `swagger.annotations` and `ws.rs.api`
+are removed: the module names neither, and compiles without both. `explorer-api` (the store is a
+`DocumentStore`, an explorer action handler), `restygwt` (the shared resource interface is a
+`DirectRestService`) and Saxon (`ProcessException` is an `UncheckedXPathException`) each fail
+the compile without them, and now say so.
+
+**Left alone.** `ShapeshifterFunctionModule` makes each of the 57 functions once, at injection,
+to bind its class from the one list; that is cold, and a second list of classes is what C22 was.
+
+**Review.** An independent review found no behaviour change in the launcher, the editor service,
+the line index or the functions, and found, all fixed: the reader's binary refusal turning a
+handler's `SAXException` into a reported FATAL; the pool-item fix above, undisclosed; the
+layering test's string-literal case, which could not fail; no test of the resource, the document
+or the launcher; an untrue public list and an untrue module named in this section, and §5.3's
+table not saying where the deviations put things; an unused import; names left from the three
+groups and the resource; a header year; and docs missing on members made public.
+
+**Verified.** The functional gate: the pipeline, engine, regex, xmlbench, config and format
+modules' tests, `formatSeam`, and Checkstyle on the pipeline. The modules outside that import
+the moved classes (`stroom-app`'s tests and `stroom-config`) were not compiled: the
+shared Gradle cache has Lucene 10.5.1 and 10.6.0 but not the 10.5.2 `stroom-index-lucene` asks
+for, so no build that reaches them resolves offline. Their changes are import lines alone, each
+naming a public class at its new address. The DS3 head-to-head row waits for the owner's word.
 
 ## 7. Left alone
 

@@ -22,6 +22,7 @@ import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.SaxEventSink;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactory;
 import stroom.util.shared.ElementId;
 import stroom.util.shared.Severity;
 import stroom.util.shared.StoredError;

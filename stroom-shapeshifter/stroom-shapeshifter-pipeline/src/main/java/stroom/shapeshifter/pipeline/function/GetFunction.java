@@ -21,7 +21,6 @@ import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
-import stroom.shapeshifter.pipeline.PipelineState;
 
 /// `get`: as `stroom.pipeline.xsltfunctions.Get`: a value `put` earlier, from the
 /// pipeline's state — across streams, as Stroom's pipeline-scoped map is — or, outside a
@@ -39,7 +38,7 @@ public final class GetFunction extends StroomFunction {
             if (key == null) {
                 return null;
             }
-            final PipelineState state = context.service(PipelineState.class);
+            final PipelineState state = Holders.pipelineState(context);
             final Object value = state != null ? state.values().get(key) : context.state().get(key);
             return value == null ? null : text(value.toString());
         };

@@ -33,7 +33,7 @@ public final class PartNoFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final MetaHolder holder = context.service(MetaHolder.class);
+            final MetaHolder holder = Holders.metaHolder(context);
             return holder == null ? null : text(String.valueOf(holder.getPartNo()));
         };
     }

@@ -26,6 +26,7 @@ import stroom.pipeline.filter.XMLFilter;
 import stroom.pipeline.filter.XMLFilterFork;
 import stroom.pipeline.writer.AbstractWriter;
 import stroom.pipeline.xml.converter.ParserFactory;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactory;
 import stroom.util.shared.ElementId;
 
 import java.util.ArrayList;

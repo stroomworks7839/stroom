@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-import stroom.docref.DocRef;
 import stroom.pipeline.state.PipelineHolder;
 import stroom.shapeshifter.engine.function.FunctionCall;
 import stroom.shapeshifter.engine.function.FunctionContext;
@@ -34,9 +33,7 @@ public final class PipelineNameFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final PipelineHolder holder = context.service(PipelineHolder.class);
-            final DocRef pipeline = holder == null ? null : holder.getPipeline();
-            return text(pipeline == null ? null : pipeline.getName());
+            return text(Holders.pipelineName(context));
         };
     }
 }

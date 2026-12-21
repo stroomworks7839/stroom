@@ -35,12 +35,12 @@ import java.util.TreeSet;
 /// `endPrefixMapping` is not recorded (DS3 never calls it). Adjacent character events are
 /// merged, since a parser may split what a writer emitted in one piece. Attributes are sorted by
 /// name, because SAX does not promise an order.
-final class EventRecorder implements ContentHandler {
+public final class EventRecorder implements ContentHandler {
 
     private final List<String> events = new ArrayList<>();
     private final StringBuilder text = new StringBuilder();
 
-    List<String> events() {
+    public List<String> events() {
         flush();
         return List.copyOf(events);
     }

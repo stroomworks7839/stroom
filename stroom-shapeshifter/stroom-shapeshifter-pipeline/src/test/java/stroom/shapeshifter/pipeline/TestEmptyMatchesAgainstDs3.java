@@ -20,6 +20,7 @@ import stroom.pipeline.errorhandler.LoggingErrorReceiver;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.pipeline.run.EventImage;
 
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;

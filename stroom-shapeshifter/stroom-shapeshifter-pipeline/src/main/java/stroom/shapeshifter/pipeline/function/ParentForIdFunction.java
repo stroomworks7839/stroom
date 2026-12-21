@@ -52,7 +52,7 @@ public final class ParentForIdFunction extends StroomFunction {
                 try {
                     final long streamId = Long.parseLong(id);
                     if (lastStreamId == null || lastStreamId != streamId) {
-                        final Store store = context.service(Store.class);
+                        final Store store = Holders.store(context);
                         if (store == null) {
                             return null;
                         }

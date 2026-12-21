@@ -26,11 +26,11 @@ import java.io.OutputStream;
 import java.util.List;
 
 /// A destination that is one byte array — what a `FileAppender` is to a file.
-final class CapturingDestination extends AbstractElement implements DestinationProvider, Destination {
+public final class CapturingDestination extends AbstractElement implements DestinationProvider, Destination {
 
     private final OutputStream bytes;
 
-    CapturingDestination(final OutputStream bytes) {
+    public CapturingDestination(final OutputStream bytes) {
         this.bytes = bytes;
         setElementId(new ElementId("Destination"));
     }

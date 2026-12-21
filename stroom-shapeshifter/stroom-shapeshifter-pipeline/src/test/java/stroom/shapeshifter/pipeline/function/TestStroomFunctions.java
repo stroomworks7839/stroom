@@ -26,8 +26,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.value.TypedValue;
-import stroom.shapeshifter.pipeline.ShapeshifterFunctionModule;
-import stroom.shapeshifter.pipeline.StroomFunctionLibrary;
+import stroom.shapeshifter.pipeline.doc.StroomFunctionLibrary;
 import stroom.util.date.DateUtil;
 import stroom.util.net.IpAddressUtil;
 
@@ -90,7 +89,7 @@ class TestStroomFunctions {
     private static final Map<String, FunctionDefinition> BY_NAME = new HashMap<>();
 
     static {
-        ShapeshifterFunctionModule.groupA().forEach(d -> BY_NAME.put(d.name(), d));
+        StroomFunctions.needingNothing().forEach(d -> BY_NAME.put(d.name(), d));
     }
 
     private final Recording context = new Recording();
@@ -143,7 +142,7 @@ class TestStroomFunctions {
 
     @Test
     void theRegistryHoldsGroupAUnderStroomsNames() {
-        final FunctionRegistry registry = FunctionRegistry.of(ShapeshifterFunctionModule.groupA());
+        final FunctionRegistry registry = FunctionRegistry.of(StroomFunctions.needingNothing());
         assertThat(registry.size()).isEqualTo(23);
         assertThat(registry.lookup("format-date").purity()).isEqualTo(Purity.CONTEXT);
         assertThat(registry.lookup("host-name").purity()).isEqualTo(Purity.IMPURE);
@@ -152,14 +151,14 @@ class TestStroomFunctions {
                 .containsExactly(Kind.SEQUENCE, Kind.SEQUENCE);
     }
 
-    /// Phase 2 audit: the Guice module binds classes and `groupA()` lists instances, and
-    /// nothing but this keeps the two the same.
+    /// Phase 2 audit: the Guice module binds every function `StroomFunctions.all()` lists, and no
+    /// other.
     @Test
-    void theGuiceModuleBindsExactlyGroupA() {
+    void theGuiceModuleBindsExactlyEveryFunction() {
         final Set<FunctionDefinition> bound = Guice.createInjector(new ShapeshifterFunctionModule())
                 .getInstance(Key.get(new TypeLiteral<Set<FunctionDefinition>>() {
                 }));
-        final List<String> expected = ShapeshifterFunctionModule.all().stream()
+        final List<String> expected = StroomFunctions.all().stream()
                 .map(FunctionDefinition::name).sorted().toList();
         assertThat(bound.stream().map(FunctionDefinition::name).sorted().toList()).isEqualTo(expected);
         assertThat(new StroomFunctionLibrary(bound).registry().size()).isEqualTo(57);

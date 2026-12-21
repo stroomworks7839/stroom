@@ -30,35 +30,38 @@ dependencies {
     implementation project(':stroom-util')
     implementation project(':stroom-util-shared')
     // The document type (ShapeshifterDoc lives in stroom-core-shared so the explorer and the
-    // client can see it), its store, its import/export and its REST resource.
+    // client can see it), its store, its import/export and its REST resource, whose calls the
+    // event logging API logs.
     implementation project(':stroom-core-shared')
     implementation project(':stroom-docref')
     implementation project(':stroom-docstore:stroom-docstore-api')
     implementation project(':stroom-importexport:stroom-importexport-api')
     implementation project(':stroom-event-logging-rs:stroom-event-logging-rs-api')
+    // The store is a DocumentStore, which is an explorer action handler.
+    implementation project(':stroom-explorer:stroom-explorer-api')
+    // The parser factories' pool, a Stroom cache whose items are checked against the user's
+    // permissions on the document; and the current user, which a function reads.
     implementation project(':stroom-cache:stroom-cache-api')
     implementation project(':stroom-security:stroom-security-api')
-    implementation project(':stroom-explorer:stroom-explorer-api')
     // Design 26 phase 3: what Stroom's context functions read — the feed's properties, the
     // data store's meta attributes and parts, dictionaries, the meta attribute map.
     implementation project(':stroom-feed:stroom-feed-api')
     implementation project(':stroom-data:stroom-data-store-api')
     implementation project(':stroom-dictionary:stroom-dictionary-api')
     implementation project(':stroom-meta:stroom-meta-api')
+    // The store the editor's uploaded samples are kept in.
     implementation project(':stroom-resource:stroom-resource-api')
     // Phase 4: http-call and fetch-json run Stroom's own HTTP client.
     implementation libs.http.client
 
-    // What a Stroom service module needs to be one: injection, Guice, logging, the REST
-    // annotations the shared resource interface carries, and Saxon, because the pipeline's
-    // ProcessException is an UncheckedXPathException.
+    // What a Stroom service module needs to be one: injection, Guice and logging; RestyGWT,
+    // because the shared resource interface the resource implements is a DirectRestService; and
+    // Saxon, because the pipeline's ProcessException is an UncheckedXPathException.
     implementation libs.guice
     implementation libs.jakarta.inject
     implementation libs.restygwt
     implementation libs.saxon.he
     implementation libs.slf4j.api
-    implementation libs.swagger.annotations
-    implementation libs.ws.rs.api
 
     // The full-pipeline tests build real pipelines through PipelineFactory, whose task context
     // is the task API's.

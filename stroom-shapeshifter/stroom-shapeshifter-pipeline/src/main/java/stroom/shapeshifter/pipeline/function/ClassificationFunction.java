@@ -42,8 +42,8 @@ public final class ClassificationFunction extends StroomFunction {
 
             @Override
             public TypedValue call(final Arguments arguments) {
-                final FeedHolder feedHolder = context.service(FeedHolder.class);
-                final FeedProperties feedProperties = context.service(FeedProperties.class);
+                final FeedHolder feedHolder = Holders.feedHolder(context);
+                final FeedProperties feedProperties = Holders.feedProperties(context);
                 if (feedHolder == null || feedProperties == null || feedHolder.getFeedName() == null) {
                     return null;
                 }

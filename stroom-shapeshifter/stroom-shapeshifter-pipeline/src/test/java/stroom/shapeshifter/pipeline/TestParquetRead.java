@@ -42,9 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// A read of Parquet on a dispatch (design 50 §15, steps 2a and 2b), over what a template captured,
 /// over a stream it captured into, and by the document over the input itself: `parquet_cities`'
 /// input, read by a `record` template, writes the fixture's golden as its native arm does.
-class TestParquetRead {
+public class TestParquetRead {
 
-    static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"))
+    public static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"))
             .resolve("projects").resolve("parquet_cities");
 
     private static final String PROJECT = """
@@ -68,7 +68,7 @@ class TestParquetRead {
             """;
 
     /// The document reading the input itself as Parquet, a stream root that reads it once.
-    static final String ROOT = PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
+    public static final String ROOT = PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
                     + "[{\"capture\": {\"group\": 0}}]}, \"mode\": \"file\"}}]}",
             "\"body\": [{\"call\": {\"function\": \"parquet\", \"select\": [{\"parts\": [{\"capture\":"
             + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\": {\"parts\":"

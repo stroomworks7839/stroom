@@ -56,7 +56,7 @@ abstract class MetaStreamFunction extends StroomFunction {
                 }
                 try {
                     if (last == null || part[0] != lastStreamId || part[1] != lastPart) {
-                        final AttributeMapFactory factory = context.service(AttributeMapFactory.class);
+                        final AttributeMapFactory factory = Holders.attributeMaps(context);
                         if (factory == null) {
                             return null;
                         }
@@ -81,7 +81,7 @@ abstract class MetaStreamFunction extends StroomFunction {
 
     static long[] running(final FunctionContext context) {
         final Meta meta = Holders.meta(context);
-        final MetaHolder holder = context.service(MetaHolder.class);
+        final MetaHolder holder = Holders.metaHolder(context);
         return meta == null ? null : new long[]{meta.getId(), holder.getPartIndex()};
     }
 }

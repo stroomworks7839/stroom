@@ -23,7 +23,6 @@ import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
-import stroom.shapeshifter.pipeline.RunLocations;
 
 import org.xml.sax.ContentHandler;
 import org.xml.sax.helpers.AttributesImpl;
@@ -40,9 +39,9 @@ public final class SourceFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final MetaHolder metaHolder = context.service(MetaHolder.class);
+            final MetaHolder metaHolder = Holders.metaHolder(context);
             final Meta meta = Holders.meta(context);
-            final RunLocations locations = context.service(RunLocations.class);
+            final RunLocations locations = Holders.runLocations(context);
             final long from = LocationFunction.from(context);
             if (meta == null || locations == null || from < 0) {
                 return null;

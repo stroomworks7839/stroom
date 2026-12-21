@@ -33,8 +33,7 @@ public final class SearchIdFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final SearchIdHolder holder = context.service(SearchIdHolder.class);
-            return text(holder == null ? null : holder.getSearchId());
+            return text(Holders.searchId(context));
         };
     }
 }

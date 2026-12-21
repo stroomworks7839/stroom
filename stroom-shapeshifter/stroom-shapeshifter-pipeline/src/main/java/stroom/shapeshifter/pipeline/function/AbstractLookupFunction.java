@@ -35,7 +35,6 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
-import stroom.shapeshifter.pipeline.ElementServices;
 import stroom.util.date.DateUtil;
 
 import java.nio.ByteBuffer;
@@ -127,15 +126,13 @@ abstract class AbstractLookupFunction extends StroomFunction {
         }
 
         List<PipelineReference> pipelineReferences() {
-            final ElementServices.PipelineReferences references =
-                    context.service(ElementServices.PipelineReferences.class);
-            return references == null ? List.of() : references.references();
+            return Holders.pipelineReferences(context);
         }
 
         /// The reference data for an identifier, as Stroom's `getReferenceData`: a result to read.
         ReferenceDataResult referenceData(final LookupIdentifier identifier) {
             final ReferenceDataResult result = new ReferenceDataResult(identifier, trace, ignoreWarnings);
-            final ReferenceData referenceData = context.service(ReferenceData.class);
+            final ReferenceData referenceData = Holders.referenceData(context);
             if (referenceData == null) {
                 return result;
             }

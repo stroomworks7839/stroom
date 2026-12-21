@@ -38,7 +38,7 @@ public final class AddMetaFunction extends StroomFunction {
             if (key == null || key.isBlank()) {
                 return null;
             }
-            final MetaDataHolder holder = context.service(MetaDataHolder.class);
+            final MetaDataHolder holder = Holders.metaData(context);
             if (holder == null) {
                 return null;
             }

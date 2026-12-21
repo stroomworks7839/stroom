@@ -54,7 +54,7 @@ public final class DictionaryFunction extends StroomFunction {
                 if (cached.containsKey(name)) {
                     return text(cached.get(name));
                 }
-                final WordListProvider provider = context.service(WordListProvider.class);
+                final WordListProvider provider = Holders.wordLists(context);
                 if (provider == null) {
                     return null;
                 }

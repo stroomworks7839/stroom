@@ -22,18 +22,18 @@ import java.io.IOException;
 
 /// A part of Stroom's store held in memory, a segment stream over bytes, which counts how often it
 /// is sought and how much is read; one that cannot seek stands for a part read in order.
-final class StoredPart extends SegmentInputStream {
+public final class StoredPart extends SegmentInputStream {
 
     private final byte[] bytes;
     private final boolean seekable;
     private int at;
-    int seeks;
+    public int seeks;
     // Bytes read, and of them those read before the first seek
-    int read;
-    int readBeforeSeek;
-    boolean sizeFails;
+    public int read;
+    public int readBeforeSeek;
+    public boolean sizeFails;
 
-    StoredPart(final byte[] bytes, final boolean seekable) {
+    public StoredPart(final byte[] bytes, final boolean seekable) {
         this.bytes = bytes;
         this.seekable = seekable;
     }

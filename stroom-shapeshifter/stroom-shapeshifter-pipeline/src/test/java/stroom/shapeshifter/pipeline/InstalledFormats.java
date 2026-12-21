@@ -21,6 +21,8 @@ import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.format.json.JsonFormatModule;
 import stroom.shapeshifter.format.parquet.ParquetFormatModule;
 import stroom.shapeshifter.format.xml.XmlFormatModule;
+import stroom.shapeshifter.pipeline.doc.StroomFormats;
+import stroom.shapeshifter.pipeline.function.ShapeshifterFunctionModule;
 
 import com.google.inject.Guice;
 import com.google.inject.multibindings.Multibinder;

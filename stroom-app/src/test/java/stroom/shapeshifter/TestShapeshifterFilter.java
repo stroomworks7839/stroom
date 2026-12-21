@@ -31,7 +31,7 @@ import stroom.pipeline.shared.data.PipelineData;
 import stroom.pipeline.shared.data.PipelineDataBuilder;
 import stroom.pipeline.shared.data.PipelineDataUtil;
 import stroom.pipeline.textconverter.TextConverterStore;
-import stroom.shapeshifter.pipeline.ShapeshifterStore;
+import stroom.shapeshifter.pipeline.doc.ShapeshifterStore;
 import stroom.task.api.SimpleTaskContext;
 import stroom.test.AbstractProcessIntegrationTest;
 import stroom.util.io.FileUtil;

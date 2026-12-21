@@ -23,6 +23,7 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactory;
 import stroom.util.shared.ElementId;
 import stroom.util.shared.Indicators;
 import stroom.util.shared.Severity;

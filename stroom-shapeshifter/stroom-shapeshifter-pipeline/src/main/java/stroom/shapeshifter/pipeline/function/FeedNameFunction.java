@@ -33,8 +33,7 @@ public final class FeedNameFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final FeedHolder holder = context.service(FeedHolder.class);
-            return text(holder == null ? null : holder.getFeedName());
+            return text(Holders.feedName(context));
         };
     }
 }

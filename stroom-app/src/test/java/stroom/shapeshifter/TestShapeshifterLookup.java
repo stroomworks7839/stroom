@@ -33,7 +33,7 @@ import stroom.processor.shared.CreateProcessFilterRequest;
 import stroom.processor.shared.QueryData;
 import stroom.query.api.ExpressionOperator;
 import stroom.query.api.ExpressionTerm;
-import stroom.shapeshifter.pipeline.ShapeshifterStore;
+import stroom.shapeshifter.pipeline.doc.ShapeshifterStore;
 import stroom.test.AbstractProcessIntegrationTest;
 import stroom.test.CommonTranslationTestHelper;
 import stroom.test.StoreCreationTool;

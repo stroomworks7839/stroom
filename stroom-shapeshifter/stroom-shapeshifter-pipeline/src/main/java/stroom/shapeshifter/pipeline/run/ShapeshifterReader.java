@@ -1,0 +1,521 @@
+/*
+ * Copyright 2016-2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.pipeline.run;
+
+import stroom.data.store.api.SegmentInputStream;
+import stroom.pipeline.errorhandler.ErrorHandlerAdaptor;
+import stroom.pipeline.xml.converter.AbstractParser;
+import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
+import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.engine.text.EncodingSniffer;
+import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.pipeline.locate.AskedLocator;
+import stroom.shapeshifter.pipeline.locate.InputLocations;
+import stroom.shapeshifter.pipeline.locate.LineIndex;
+import stroom.util.io.PreviewInputStream;
+import stroom.util.logging.LambdaLogger;
+import stroom.util.logging.LambdaLoggerFactory;
+import stroom.util.shared.Severity;
+
+import org.xml.sax.ContentHandler;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.InputSource;
+import org.xml.sax.Locator;
+import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
+import org.xml.sax.helpers.LocatorImpl;
+
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/// A Shapeshifter configuration as a pipeline parser: bytes in, SAX events out.
+///
+/// The configuration runs straight into a sink that delivers as it goes (designs 22 and 24): a
+/// structured configuration's elements as element events, a text configuration's output as
+/// `characters` events, one per emitter write. Nothing is held and nothing is re-parsed. A
+/// text configuration produces a document of characters and no elements — what `TextWriter`
+/// consumes — and anything downstream that needs XML says so in its own terms (D42: the refusal
+/// is the consumer's).
+///
+/// The engine's own [Message]s — a template that did not match, content nothing consumed
+/// — are the configuration speaking about the *input*, and are reported with their severity
+/// after the events, because the run collects them and the events cannot wait. The document
+/// locator the content handler receives is not a parser's: asked during an event, it answers with
+/// the input position of the innermost running match ([InputLocations]), worked out then and not
+/// before, so stepping and indicators point at the record that produced it.
+///
+/// The input is streamed through the engine's window (design 23), never read whole. Every run is
+/// handed a stored part where it lies, where the processor hands one over (design 51 step 1e), and
+/// otherwise the input read once in order; where the project seeks in an input read once
+/// ([CompiledProject#seeks()]), it is copied by the parser to Stroom's temporary directory up to
+/// `stroom.shapeshifter.spillLimit` ([InputCopy], step 1b). It is the feed's
+/// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
+/// `source.encoding` is real; or, when a reader element upstream has already decoded it,
+/// characters encoded to UTF-8 as they are read, which are read as UTF-8 whatever the
+/// configuration declares, since its declaration describes the feed's bytes as stored.
+public class ShapeshifterReader extends AbstractParser {
+
+    private static final LambdaLogger LOGGER = LambdaLoggerFactory.getLogger(ShapeshifterReader.class);
+
+    private static final Locator UNLOCATED = unlocated();
+
+    private final CompiledProjects compiled;
+    // One locator for every parse, pointed at each run as it is made: an element downstream that
+    // keeps the first locator it is handed, as Stroom's XSLT filter does, is answered for the run
+    // in hand, and is answered nothing between runs rather than holding the last run's state
+    private final AskedLocator locator = new AskedLocator();
+    // Design 26: what this document's run makes reachable to its functions, and how it is run; a
+    // reader outside a pipeline reaches nothing but the JDK's temporary directory to copy its
+    // input to (design 51 step 1b), and an element sets its own
+    private Services services = CopyPlace.ALONE;
+    private RunMode mode = RunMode.NORMAL;
+
+    public ShapeshifterReader(final CompiledProjects compiled) {
+        this.compiled = Objects.requireNonNull(compiled, "compiled");
+    }
+
+    /// What the run's functions may reach through their context — the element's holders, in a pipeline.
+    public void setServices(final Services services) {
+        this.services = Objects.requireNonNull(services, "services");
+    }
+
+    /// How the run is used; [RunMode#PREVIEW] does not call impure functions.
+    public void setMode(final RunMode mode) {
+        this.mode = Objects.requireNonNull(mode, "mode");
+    }
+
+    /// The configurations this parser runs, one per reading (design 32 §4.1).
+    public CompiledProjects compiled() {
+        return compiled;
+    }
+
+    @Override
+    public void parse(final InputSource input) throws IOException, SAXException {
+        // Design 23: the input is streamed through the engine's window, never read whole, a stream
+        // copied where the project seeks in it (design 51 step 1b) — a byte stream as it is, a reader
+        // encoded to UTF-8 as it is read. A project that reads a binary format anywhere (Q-S5) is
+        // handed only the bytes as stored.
+        final InputStream stream = streamOf(input);
+        final Chosen chosen = input.getByteStream() != null
+                ? choose(stream, input.getEncoding())
+                : chooseUtf8(stream);
+        reportAll(chosen.said(), null);
+        if (!chosen.project().readsBytes()) {
+            checkEncoding(input, chosen.project().encoding());
+        } else if (input.getByteStream() == null) {
+            // A binary file decoded as text and encoded again is other bytes, which would be
+            // reported as no file of its format at all, with nothing to say why: it is refused,
+            // with an empty document, as a run that fails still writes one
+            reportAll(PipelineRun.refusedBinary(getContentHandler(), "a reader element before this parser has "
+                    + "decoded them as text: take the reader element out of the pipeline"), null);
+            return;
+        }
+        parseLive(chosen, storedPart(input.getByteStream()));
+    }
+
+    /// The part of Stroom's store the input is, as a source that seeks, where the processor hands
+    /// the part over as stored (design 50 phase 5, Q-T2): its preview wrapped round the part's
+    /// segment stream, the segments the task processes included, and nothing between it and the
+    /// parser. A reader element, a filter's image or anything else is read once in order.
+    ///
+    /// Asked for every run (design 51 step 1e): a run through the window reads the part in order
+    /// as it would read any input, and a stream root's document reads it where it lies. Either way
+    /// its events are located from their offsets ([LineIndex]), which counts what the run reads in
+    /// order as it passes and reads the part itself only for an offset ahead of the run, so no
+    /// longer keeps a text run from the part.
+    ///
+    /// @param input the parser's byte stream, or null where it was handed characters
+    /// @return the part as a source, or empty where the input is no stored part that seeks, or
+    ///         the store cannot say how long the part is, when it is read in order as before
+    static Optional<StreamSource> storedPart(final InputStream input) {
+        if (input instanceof final PreviewInputStream preview
+            && preview.getPreviewedInputStream() instanceof final SegmentInputStream part) {
+            try {
+                return StoreSource.of(part);
+            } catch (final UncheckedIOException e) {
+                LOGGER.debug("The stored part's length cannot be read, so it is read in order", e);
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
+
+    /// The model this stream should run under, and the stream with nothing taken from it.
+    ///
+    /// @param project the configuration compiled for the reading the input turned out to be in
+    /// @param stream  the same input, buffered so that sniffing it consumed nothing
+    /// @param said    what the choice has to say: that `auto` fell back to UTF-8 over bytes that
+    ///                are not, or nothing
+    public record Chosen(CompiledProject project, InputStream stream, List<Message> said) {
+
+    }
+
+    /// Settle the reading of the feed's bytes as stored before the model is chosen (design 32
+    /// §4.1).
+    ///
+    /// A parser is handed out before any byte exists, so this is the first moment an encoding
+    /// can be known. A byte-order mark wins; then the configuration's declaration, since an author
+    /// who has said what the feed is should not be second-guessed; then, where it declares `auto`,
+    /// an encoding other than UTF-8 that Stroom declares for the feed; and otherwise the head of
+    /// the stream is sniffed.
+    ///
+    /// **Nothing is consumed.** The stream is buffered and marked, the window read, and the
+    /// stream reset, so the engine sees the input from its first byte exactly as before.
+    ///
+    /// @param input the bytes
+    /// @param feed  the encoding Stroom declares the feed in, as the input source names it, or null
+    /// @return the model compiled for the reading, and the stream with nothing taken from it
+    /// @throws IOException where the stream's head cannot be read
+    public Chosen choose(final InputStream input, final String feed) throws IOException {
+        final InputStream buffered = input.markSupported()
+                ? input
+                : new BufferedInputStream(input, EncodingSniffer.WINDOW + 1);
+        buffered.mark(EncodingSniffer.WINDOW + 1);
+        try {
+            final List<Message> said = new ArrayList<>();
+            return new Chosen(compiled.forEncoding(reading(buffered, feed, said)), buffered, List.copyOf(said));
+        } finally {
+            buffered.reset();
+        }
+    }
+
+    /// The model for text the parser is handed as UTF-8 it did not read from the feed: a reader
+    /// element's characters, encoded as they are read, or a filter's image of the events it is
+    /// handed. Their encoding is known, so nothing is sniffed, and the configuration's declaration,
+    /// which describes the feed's bytes as stored, does not apply to them.
+    ///
+    /// @param input the UTF-8
+    /// @return the model compiled for UTF-8, and the stream as it is
+    Chosen chooseUtf8(final InputStream input) {
+        return new Chosen(compiled.forEncoding(Encoding.UTF_8), input, List.of());
+    }
+
+    /// The reading this stream should be compiled for, taking as little of it as will answer.
+    ///
+    /// **How much is read matters as much as what is decided.** The engine streams its
+    /// input and never holds it whole (design 23), and pulling a window up front to sniff would
+    /// break that for every run — including the ones that did not need sniffing at all. So:
+    /// - **Four bytes** settle whether there is a byte-order mark, which is the longest one
+    ///       there is plus a byte. A mark outranks the declaration — "the input is better evidence"
+    ///       — and now the whole graph follows it, where before only progressive steps could.
+    /// - **A declaration** answers without reading any more. An author who has said what
+    ///       the feed is has already paid for this, and their run should not.
+    /// - **A project that reads binary** is read as its bytes as stored, and nothing is sniffed.
+    /// - **The feed's encoding**, as Stroom declares it, answers next where the configuration
+    ///       declares `auto` and it is not UTF-8: it is what Stroom's own parsers read the feed by.
+    ///       UTF-8 is no answer, because Stroom declares it for every feed that declares nothing.
+    /// - **Only an undeclared, unmarked stream** costs a window, because only it has a
+    ///       question left. Even then it is one read of what is readily there rather than a block
+    ///       until the window fills, which a slow producer — the filter's pipe — would feel. Where
+    ///       the window is not UTF-8 and nothing tells which single-byte encoding it is, it is read
+    ///       as UTF-8 all the same, and that is said, once (design 53 W2).
+    private Encoding reading(final InputStream buffered, final String feed, final List<Message> said)
+            throws IOException {
+        final byte[] head = new byte[4];
+        final int got = Math.max(0, buffered.readNBytes(head, 0, head.length));
+        final Encoding.ByteOrderMark mark = Encoding.detectByteOrderMark(head);
+        if (mark != null && mark.length() <= got) {
+            return mark.encoding();
+        }
+        final String declared = compiled.project().source().encoding();
+        final Encoding named = declared == null ? null : Encoding.fromLabel(declared);
+        if (named != null && named != Encoding.AUTO) {
+            return named;
+        }
+        // A project that reads its input as a binary format reads the bytes as stored, which no
+        // encoding describes: sniffed, a binary file's bytes would be taken for some encoding's
+        // and decoded for it (design 50 3f's review)
+        if (compiled.forEncoding(Encoding.UTF_8).readsBytes()) {
+            return Encoding.UTF_8;
+        }
+        // One this engine does not know, or this runtime has no charset for, is no answer, and
+        // the stream is sniffed as an undeclared one is. Nor is UTF-8: Stroom declares it for a
+        // feed that sets no encoding and for every stream type but raw, so it may say nothing, and
+        // a sniff still finds UTF-8 where the bytes are UTF-8 (design 50's encoding review)
+        final Encoding fed = feed == null ? null : Encoding.fromLabel(feed);
+        if (fed != null && !fed.isUtf8Compatible() && fed.isAvailable()) {
+            return fed;
+        }
+        // No multi-byte candidates, and that is a gap rather than a decision. The sniffer can
+        // recognise Shift_JIS, EUC-JP, GBK, GB18030, Big5 and EUC-KR by their byte grammars, but
+        // which of them a feed might carry is a deployment's knowledge and there is nowhere in
+        // the source configuration to say it — passing all six would be worse than passing none,
+        // because their grammars overlap and the answer would be right by luck (design 32 §5).
+        final byte[] window = new byte[EncodingSniffer.WINDOW];
+        System.arraycopy(head, 0, window, 0, got);
+        final int more = got < window.length
+                ? Math.max(0, buffered.read(window, got, window.length - got))
+                : 0;
+        final Encoding sniffed = EncodingSniffer.sniff(window, got + more, Encoding.UTF_8).encoding();
+        final int invalid = sniffed == Encoding.UTF_8 ? EncodingSniffer.firstInvalidUtf8(window, got + more) : -1;
+        if (invalid >= 0) {
+            said.add(new Message(stroom.shapeshifter.config.Severity.WARNING, String.format(
+                    "The input is not UTF-8 (byte 0x%02X at offset %d is not) and nothing "
+                    + "says what it is, so it is read as UTF-8: what is not UTF-8 in it does not read as the "
+                    + "characters it was written as. Declare the input's encoding in source.encoding.",
+                    window[invalid] & 0xFF, invalid)));
+        }
+        return sniffed;
+    }
+
+    /// The configuration runs straight into a sink that delivers as it goes: the event sink for a
+    /// structured configuration (design 22 phase 2), the character sink for a text one (design 24)
+    /// — no serialisation, no re-parse, no held output, and each event located from the innermost
+    /// running match when the locator is asked. The engine's messages come after the events, because the run
+    /// collects them and the events cannot wait. A text run has no root to end its document, so
+    /// the sink is told when the run is over.
+    private void parseLive(final Chosen chosen, final Optional<StreamSource> stored) throws SAXException {
+        final ContentHandler target = getContentHandler();
+        if (target == null) {
+            throw new SAXException("No content handler set");
+        }
+        final InputLocations locations = new InputLocations();
+        final LineIndex lines = LineIndex.of(chosen.project());
+        locations.bound(lines);
+        final List<Message> messages;
+        locator.attach(locations, lines);
+        try {
+            // Handed on before the first event, and asked, if at all, by what follows
+            target.setDocumentLocator(locator);
+            messages = launcher().into(chosen.project(),
+                    stored.orElseGet(() -> StreamSource.forward(chosen.stream())), lines, locations, target);
+        } finally {
+            locator.detach();
+        }
+        reportAll(messages, locations);
+    }
+
+    /// Run the configuration over an input read once in order, as this reader's runs are made
+    /// ([PipelineRun#into]), delivering to the handler as it goes and saying what the engine said.
+    /// The filter's worker runs this, and its pipeline thread delivers (design 24 phase 2).
+    ///
+    /// @param compiled  the project
+    /// @param input     what it runs over
+    /// @param lines     the input's lines
+    /// @param locations where the run's matches are
+    /// @param handler   where the events go
+    /// @return what was said, in order
+    List<Message> runInto(final CompiledProject compiled,
+                          final InputStream input,
+                          final LineIndex lines,
+                          final InputLocations locations,
+                          final ContentHandler handler) {
+        return launcher().into(compiled, StreamSource.forward(input), lines, locations, handler);
+    }
+
+    // The launcher for this reader's runs, with the services and mode set for them now
+    private PipelineRun launcher() {
+        return new PipelineRun(services, mode);
+    }
+
+    /// A byte stream arrives with the feed's declared encoding, and the configuration declares
+    /// the encoding it reads bytes by. When both are known and differ, the bytes will be read
+    /// wrongly and nothing downstream will say why — so this does, once, as a warning: the
+    /// configuration is the authority, unless the stream's byte-order mark outranked it, and the
+    /// operator is told which was used. A binary format's bytes are read by no encoding, so it is
+    /// never asked.
+    private void checkEncoding(final InputSource input, final Encoding used) throws SAXException {
+        if (input.getByteStream() == null || input.getEncoding() == null) {
+            return;
+        }
+        final String declared = compiled.project().source().encoding();
+        if (declared == null || declared.equalsIgnoreCase("auto")) {
+            return;
+        }
+        final Charset feed;
+        final Charset configuration;
+        try {
+            feed = Charset.forName(input.getEncoding());
+            configuration = Charset.forName(declared);
+        } catch (final IllegalArgumentException unknownCharset) {
+            return;
+        }
+        if (!feed.equals(configuration)) {
+            final String outcome = configuration.equals(used.charset())
+                    ? "the configuration is used"
+                    : "the stream's byte-order mark, " + used.label() + ", is used";
+            report(new Message(stroom.shapeshifter.config.Severity.WARNING,
+                    "The feed is declared " + feed.name() + " but the configuration reads its bytes as "
+                    + configuration.name() + " (source.encoding); " + outcome));
+        }
+    }
+
+    /// Say what the engine said, each message at the place in the input it is about where the run
+    /// placed it (design 53 W3).
+    ///
+    /// @param messages  what the run said
+    /// @param locations where it placed them, or null where it placed none
+    void reportAll(final List<Message> messages, final InputLocations locations) throws SAXException {
+        for (final Message message : messages) {
+            report(message, locations == null ? InputLocations.Position.NONE : locations.positionOf(message));
+        }
+    }
+
+    // -----------------------------------------------------------------------------------
+    // The engine's messages
+    // -----------------------------------------------------------------------------------
+
+    private void report(final Message message) throws SAXException {
+        report(message, InputLocations.Position.NONE);
+    }
+
+    private void report(final Message message, final InputLocations.Position position) throws SAXException {
+        final ErrorHandler handler = getErrorHandler();
+        if (handler == null) {
+            return;
+        }
+        if (handler instanceof final ErrorHandlerAdaptor adaptor) {
+            // The pipeline's handler can take a severity directly, as DS3 relies on.
+            adaptor.log(severity(message.severity()), located(position), message.text(), null);
+            return;
+        }
+        final SAXParseException exception = new SAXParseException(message.text(), null, null,
+                position.line(), position.column());
+        switch (message.severity()) {
+            case INFO, WARNING -> handler.warning(exception);
+            case ERROR -> handler.error(exception);
+            case FATAL -> handler.fatalError(exception);
+        }
+    }
+
+    private static Severity severity(final stroom.shapeshifter.config.Severity severity) {
+        return switch (severity) {
+            case INFO -> Severity.INFO;
+            case WARNING -> Severity.WARNING;
+            case ERROR -> Severity.ERROR;
+            case FATAL -> Severity.FATAL_ERROR;
+        };
+    }
+
+    // -----------------------------------------------------------------------------------
+    // The input's bytes
+    // -----------------------------------------------------------------------------------
+
+    /// The input as a stream of bytes. A byte stream is the feed itself, with the configuration's
+    /// own `source.encoding` to read it by; a character stream was decoded upstream by a
+    /// reader element and is encoded to UTF-8 as it is read, never held.
+    private static InputStream streamOf(final InputSource input) throws SAXException {
+        final InputStream byteStream = input.getByteStream();
+        if (byteStream != null) {
+            return byteStream;
+        }
+        final Reader characterStream = input.getCharacterStream();
+        if (characterStream != null) {
+            return new ReaderBytes(characterStream);
+        }
+        throw new SAXException("The input source carries neither bytes nor characters");
+    }
+
+    /// A reader as a UTF-8 byte stream, encoded a chunk at a time.
+    static final class ReaderBytes extends InputStream {
+
+        private final Reader reader;
+        private final char[] chars = new char[4096];
+        private byte[] bytes = new byte[0];
+        private int at;
+
+        ReaderBytes(final Reader reader) {
+            this.reader = reader;
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (at == bytes.length && !fill()) {
+                return -1;
+            }
+            return bytes[at++] & 0xFF;
+        }
+
+        @Override
+        public int read(final byte[] into, final int offset, final int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            if (at == bytes.length && !fill()) {
+                return -1;
+            }
+            final int n = Math.min(length, bytes.length - at);
+            System.arraycopy(bytes, at, into, offset, n);
+            at += n;
+            return n;
+        }
+
+        private char held;
+        private boolean holding;
+
+        private boolean fill() throws IOException {
+            int from = 0;
+            if (holding) {
+                // A high surrogate ended the last chunk; its pair is the first thing in this one.
+                chars[0] = held;
+                from = 1;
+                holding = false;
+            }
+            int n;
+            do {
+                n = reader.read(chars, from, chars.length - from);
+            } while (n == 0);
+            int length = from + Math.max(n, 0);
+            if (n < 0 && length == 0) {
+                return false;
+            }
+            if (n >= 0 && length > 0 && Character.isHighSurrogate(chars[length - 1])) {
+                held = chars[length - 1];
+                holding = true;
+                length--;
+            }
+            bytes = new String(chars, 0, length).getBytes(StandardCharsets.UTF_8);
+            at = 0;
+            return bytes.length > 0 || fill();
+        }
+
+        @Override
+        public void close() throws IOException {
+            reader.close();
+        }
+    }
+
+    // A message's place as a locator, or the unlocated one where it has none
+    private static Locator located(final InputLocations.Position position) {
+        if (position.line() < 0) {
+            return UNLOCATED;
+        }
+        final LocatorImpl locator = new LocatorImpl();
+        locator.setLineNumber(position.line());
+        locator.setColumnNumber(position.column());
+        return locator;
+    }
+
+    private static Locator unlocated() {
+        final LocatorImpl locator = new LocatorImpl();
+        locator.setLineNumber(-1);
+        locator.setColumnNumber(-1);
+        return locator;
+    }
+}

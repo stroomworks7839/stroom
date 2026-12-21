@@ -21,7 +21,6 @@ import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
-import stroom.shapeshifter.pipeline.RunLocations;
 
 /// Where the running match is, in lines and columns: what `line-from` and its siblings
 /// answer from a `LocationHolder` in XSLT, answered here from the engine's own offsets
@@ -44,7 +43,7 @@ abstract class LocationFunction extends StroomFunction {
     @Override
     public FunctionCall bind(final FunctionContext context) {
         return arguments -> {
-            final RunLocations locations = context.service(RunLocations.class);
+            final RunLocations locations = Holders.runLocations(context);
             final long offset = edge == Edge.FROM ? from(context) : to(context);
             if (locations == null || offset < 0) {
                 return null;

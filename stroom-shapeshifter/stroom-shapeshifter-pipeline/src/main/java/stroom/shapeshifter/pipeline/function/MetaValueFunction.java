@@ -39,7 +39,7 @@ abstract class MetaValueFunction extends StroomFunction {
             if (key == null) {
                 return null;
             }
-            final MetaDataHolder holder = context.service(MetaDataHolder.class);
+            final MetaDataHolder holder = Holders.metaData(context);
             if (holder == null) {
                 return null;
             }

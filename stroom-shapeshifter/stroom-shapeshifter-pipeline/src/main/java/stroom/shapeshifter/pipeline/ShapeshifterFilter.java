@@ -19,24 +19,25 @@ package stroom.shapeshifter.pipeline;
 import stroom.docref.DocRef;
 import stroom.docstore.api.DocFinder;
 import stroom.pipeline.SupportsCodeInjection;
-import stroom.pipeline.cache.PoolItem;
-import stroom.pipeline.cache.StoredParserFactory;
-import stroom.pipeline.errorhandler.ErrorReceiverIdDecorator;
 import stroom.pipeline.errorhandler.ErrorReceiverProxy;
 import stroom.pipeline.errorhandler.LoggedException;
 import stroom.pipeline.errorhandler.ProcessException;
-import stroom.pipeline.errorhandler.StoredErrorReceiver;
 import stroom.pipeline.factory.ConfigurableElement;
 import stroom.pipeline.factory.PipelineProperty;
 import stroom.pipeline.factory.PipelinePropertyDocRef;
 import stroom.pipeline.filter.AbstractXMLFilter;
-import stroom.pipeline.filter.PipelineDocFinder;
 import stroom.pipeline.shared.data.PipelineElementType;
 import stroom.pipeline.shared.data.PipelineElementType.Category;
 import stroom.pipeline.shared.data.PipelineReference;
 import stroom.pipeline.state.FeedHolder;
 import stroom.pipeline.state.PipelineHolder;
 import stroom.pipeline.xml.converter.ParserFactory;
+import stroom.shapeshifter.pipeline.doc.ShapeshifterStore;
+import stroom.shapeshifter.pipeline.run.EventImage;
+import stroom.shapeshifter.pipeline.run.FilterRun;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactoryPool;
+import stroom.shapeshifter.pipeline.run.ShapeshifterReader;
+import stroom.shapeshifter.pipeline.run.ShapeshifterServices;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 import stroom.svg.shared.SvgImage;
 import stroom.util.io.PathCreator;
@@ -52,13 +53,12 @@ import org.xml.sax.SAXParseException;
 import org.xml.sax.XMLReader;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 
 /// Shapeshifter in the middle of a pipeline: events in, events out (design 22).
 ///
-/// The same document, pool and properties as [ShapeshifterParser]; what differs is
+/// The same document, pool and properties as [ShapeshifterParser], a [ConfiguredDocument]; what
+/// differs is
 /// where the bytes come from. Each document's events are written as the byte image
 /// ([EventImage]) into a pipe the engine reads on a worker thread, with the pipe's
 /// capacity as back-pressure; what the engine produces — element events for a structured
@@ -84,27 +84,10 @@ import java.util.function.Consumer;
         icon = SvgImage.PIPELINE_TEXT)
 public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCodeInjection {
 
-    /// The pipe's capacity — how far the pipeline may run ahead of the engine, in bytes.
-    static final int PIPE_CAPACITY = 64 * 1024;
-
     private final ErrorReceiverProxy errorReceiverProxy;
-    private final ShapeshifterParserFactoryPool pool;
-    private final ShapeshifterStore store;
-    private final List<PipelineReference> pipelineReferences = new ArrayList<>();
-    private final ShapeshifterServices services;
-    private final PipelineState state = new PipelineState();
-    private final PathCreator pathCreator;
-    private final Provider<FeedHolder> feedHolder;
-    private final Provider<PipelineHolder> pipelineHolder;
-    private final PipelineDocFinder<ShapeshifterDoc> pipelineDocFinder;
+    private final ConfiguredDocument configured;
 
-    private DocRef shapeshifterRef;
-    private String namePattern;
-    private boolean suppressDocumentNotFoundWarnings;
     private boolean preserveWhitespace;
-    private String injectedCode;
-    private boolean usePool = true;
-    private PoolItem<StoredParserFactory> poolItem;
     private ParserFactory factory;
     private FilterRun document;
 
@@ -117,14 +100,9 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
                               final Provider<PipelineHolder> pipelineHolder,
                               final DocFinder docFinder,
                               final ShapeshifterServices services) {
-        this.services = services;
         this.errorReceiverProxy = errorReceiverProxy;
-        this.pool = pool;
-        this.store = store;
-        this.feedHolder = feedHolder;
-        this.pipelineHolder = pipelineHolder;
-        this.pathCreator = pathCreator;
-        this.pipelineDocFinder = new PipelineDocFinder<>(ShapeshifterDoc.TYPE, pathCreator, docFinder);
+        this.configured = new ConfiguredDocument(pool, store, services, pathCreator, feedHolder, pipelineHolder,
+                docFinder);
     }
 
     // -----------------------------------------------------------------------------------
@@ -134,21 +112,7 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
     @Override
     public void startProcessing() {
         try {
-            ShapeshifterDoc doc = loadDoc();
-            if (injectedCode != null) {
-                doc = doc.copy().data(injectedCode).build();
-                usePool = false;
-            }
-            poolItem = pool.borrowObject(doc, usePool);
-            final StoredParserFactory stored = poolItem.getValue();
-            final StoredErrorReceiver storedErrorReceiver = stored.getErrorReceiver();
-            if (storedErrorReceiver.getTotalErrors() == 0 && stored.getParserFactory() != null) {
-                TextTargets.check(getElementId(), stored.getParserFactory(), getFilter());
-                factory = stored.getParserFactory();
-            } else {
-                storedErrorReceiver.replay(new ErrorReceiverIdDecorator(getElementId(), errorReceiverProxy));
-                throw ProcessException.create("Unable to create parser");
-            }
+            factory = configured.borrow(getElementId(), errorReceiverProxy, getFilter());
         } catch (final LoggedException e) {
             throw e;
         } catch (final RuntimeException e) {
@@ -165,10 +129,7 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
             abandonIfOpen("the stream ended before the document did");
             super.endProcessing();
         } finally {
-            if (poolItem != null) {
-                pool.returnObject(poolItem, usePool);
-                poolItem = null;
-            }
+            configured.giveBack();
         }
     }
 
@@ -192,9 +153,9 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
             throw new SAXException("The configuration's parser is not a Shapeshifter reader");
         }
         // Design 26: what this document's functions may reach — the element's holders.
-        shapeshifter.setServices(services.forElement(
-                errorReceiverProxy, null, pathCreator, pipelineReferences, state));
-        document = new FilterRun(shapeshifter, PIPE_CAPACITY, getContentHandler(), errorHandler(), preserveWhitespace);
+        shapeshifter.setServices(configured.servicesFor(errorReceiverProxy, null));
+        document = new FilterRun(shapeshifter, FilterRun.PIPE_CAPACITY, getContentHandler(), errorHandler(),
+                preserveWhitespace);
         document.input().startDocument();
     }
 
@@ -306,7 +267,7 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
 
     @Override
     public void setInjectedCode(final String injectedCode) {
-        this.injectedCode = injectedCode;
+        configured.setInjectedCode(injectedCode);
     }
 
     @PipelineProperty(
@@ -314,19 +275,19 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
             displayPriority = 1)
     @PipelinePropertyDocRef(types = ShapeshifterDoc.TYPE, canEmbed = true)
     public void setShapeshifter(final DocRef shapeshifterRef) {
-        this.shapeshifterRef = shapeshifterRef;
+        configured.setShapeshifter(shapeshifterRef);
     }
 
     @PipelineProperty(description = "A list of places to load reference data from if required.",
             displayPriority = 5)
     public void setPipelineReference(final PipelineReference pipelineReference) {
-        pipelineReferences.add(pipelineReference);
+        configured.addPipelineReference(pipelineReference);
     }
 
     @PipelineProperty(description = "A name pattern to load a Shapeshifter configuration dynamically.",
             displayPriority = 2)
     public void setNamePattern(final String namePattern) {
-        this.namePattern = namePattern;
+        configured.setNamePattern(namePattern);
     }
 
     @PipelineProperty(
@@ -334,7 +295,7 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
             defaultValue = "false",
             displayPriority = 3)
     public void setSuppressDocumentNotFoundWarnings(final boolean suppressDocumentNotFoundWarnings) {
-        this.suppressDocumentNotFoundWarnings = suppressDocumentNotFoundWarnings;
+        configured.setSuppressDocumentNotFoundWarnings(suppressDocumentNotFoundWarnings);
     }
 
     @PipelineProperty(
@@ -348,35 +309,6 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
 
     @Override
     public DocRef findDoc(final String feedName, final String pipelineName, final Consumer<String> errorConsumer) {
-        return pipelineDocFinder.findDoc(
-                shapeshifterRef, namePattern, feedName, pipelineName, errorConsumer, suppressDocumentNotFoundWarnings);
-    }
-
-    private ShapeshifterDoc loadDoc() {
-        final DocRef docRef = findDoc(
-                feedName(),
-                pipelineName(),
-                message -> errorReceiverProxy.log(Severity.WARNING, null, getElementId(), message, null));
-        if (docRef == null) {
-            throw ProcessException.create(
-                    "No Shapeshifter configuration is configured or can be found to match the provided name pattern");
-        }
-        final ShapeshifterDoc doc = store.readDocument(docRef);
-        if (doc == null) {
-            throw ProcessException.create(
-                    "Shapeshifter configuration \"" + docRef.getName() + "\" appears to have been deleted");
-        }
-        return doc;
-    }
-
-    private String feedName() {
-        final FeedHolder holder = feedHolder == null ? null : feedHolder.get();
-        return holder == null ? null : holder.getFeedName();
-    }
-
-    private String pipelineName() {
-        final PipelineHolder holder = pipelineHolder == null ? null : pipelineHolder.get();
-        final DocRef pipeline = holder == null ? null : holder.getPipeline();
-        return pipeline == null ? null : pipeline.getName();
+        return configured.findDoc(feedName, pipelineName, errorConsumer);
     }
 }

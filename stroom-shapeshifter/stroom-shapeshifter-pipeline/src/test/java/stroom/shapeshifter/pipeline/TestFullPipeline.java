@@ -24,6 +24,7 @@ import stroom.pipeline.factory.Pipeline;
 import stroom.pipeline.shared.data.PipelineData;
 import stroom.pipeline.shared.data.PipelineDataBuilder;
 import stroom.pipeline.shared.data.PipelineDataUtil;
+import stroom.shapeshifter.pipeline.run.EventImage;
 import stroom.util.io.FileUtil;
 import stroom.util.shared.Severity;
 import stroom.util.xml.SAXParserFactoryFactory;

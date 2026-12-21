@@ -59,7 +59,7 @@ public final class FetchJsonFunction extends StroomFunction {
                     context.warn("No URL specified for HTTP call");
                     return null;
                 }
-                final HttpClientProviderCache cache = context.service(HttpClientProviderCache.class);
+                final HttpClientProviderCache cache = Holders.httpClients(context);
                 if (cache == null) {
                     context.error("No HTTP client is available to this run");
                     return null;

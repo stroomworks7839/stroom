@@ -63,14 +63,14 @@ import stroom.security.api.SecurityContext;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.pipeline.InstalledFormats;
-import stroom.shapeshifter.pipeline.ShapeshifterConfig;
 import stroom.shapeshifter.pipeline.ShapeshifterFilter;
-import stroom.shapeshifter.pipeline.ShapeshifterFunctionModule;
 import stroom.shapeshifter.pipeline.ShapeshifterParser;
-import stroom.shapeshifter.pipeline.ShapeshifterParserFactory;
-import stroom.shapeshifter.pipeline.ShapeshifterParserFactoryPool;
-import stroom.shapeshifter.pipeline.ShapeshifterServices;
-import stroom.shapeshifter.pipeline.ShapeshifterStore;
+import stroom.shapeshifter.pipeline.doc.ShapeshifterStore;
+import stroom.shapeshifter.pipeline.function.StroomFunctions;
+import stroom.shapeshifter.pipeline.run.ShapeshifterConfig;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactory;
+import stroom.shapeshifter.pipeline.run.ShapeshifterParserFactoryPool;
+import stroom.shapeshifter.pipeline.run.ShapeshifterServices;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 import stroom.task.api.SimpleTaskContext;
 import stroom.util.io.SimplePathCreator;
@@ -150,7 +150,7 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         public PoolItem<StoredParserFactory> borrowObject(final ShapeshifterDoc doc, final boolean usePool) {
             return new PoolItem<>(new PoolKey<>(doc.getUuid()), new StoredParserFactory(
                     new ShapeshifterParserFactory(ProjectReader.read(doc.getData()),
-                            FunctionRegistry.of(ShapeshifterFunctionModule.all()), InstalledFormats.REGISTRY),
+                            FunctionRegistry.of(StroomFunctions.all()), InstalledFormats.REGISTRY),
                     new StoredErrorReceiver()));
         }
 
