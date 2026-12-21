@@ -20,6 +20,7 @@ import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Attempt;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
+import stroom.shapeshifter.shared.ShapeshifterTrace.Declared;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Group;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Instruction;
@@ -33,8 +34,9 @@ import java.util.Map;
 
 /// A trace as the navigator reads it (design 18 §5.1, §5.2): the frames as a tree by id, with
 /// the document as frame zero; each frame's content as text — the input for the document, a
-/// slice of the parent's for a slice, its own for the rest; captures, output spans and attempts
-/// by frame; timings by template. Every offset is in characters (the server converted).
+/// slice of the parent's for a slice, its own for the rest; captures, the names a template
+/// declares, output spans and attempts by frame; timings by template. Every offset is in
+/// characters (the server converted).
 public final class TraceModel {
 
     public static final long ROOT = 0;
@@ -44,6 +46,7 @@ public final class TraceModel {
     private final Map<Long, List<Frame>> children = new HashMap<>();
     private final Map<String, List<Frame>> byTemplate = new HashMap<>();
     private final Map<Long, List<Capture>> captures = new HashMap<>();
+    private final Map<Long, List<Declared>> declared = new HashMap<>();
     private final Map<Long, List<Group>> groups = new HashMap<>();
     private final Map<Long, OutputSpan> outputs = new HashMap<>();
     private final Map<Long, List<Attempt>> attempts = new HashMap<>();
@@ -65,6 +68,9 @@ public final class TraceModel {
         }
         for (final Capture capture : list(trace.getCaptures())) {
             captures.computeIfAbsent(capture.getFrameId(), k -> new ArrayList<>()).add(capture);
+        }
+        for (final Declared name : list(trace.getDeclared())) {
+            declared.computeIfAbsent(name.getFrameId(), k -> new ArrayList<>()).add(name);
         }
         for (final Group group : list(trace.getGroups())) {
             groups.computeIfAbsent(group.getFrameId(), k -> new ArrayList<>()).add(group);
@@ -222,6 +228,12 @@ public final class TraceModel {
 
     public List<Capture> captures(final long frameId) {
         return captures.getOrDefault(frameId, List.of());
+    }
+
+    /// The parameters and declarations a frame's template brought into scope as it opened, the
+    /// document's in [#ROOT] (design 58 Q13).
+    public List<Declared> declared(final long frameId) {
+        return declared.getOrDefault(frameId, List.of());
     }
 
     /// The groups of a frame's match, by number, whether or not a capture bound them.

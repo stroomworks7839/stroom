@@ -144,6 +144,28 @@ public interface Instrument {
                            final int contentLength) {
     }
 
+    /// A parameter or a declaration a frame's template brought into scope as the frame opened,
+    /// with what it held then: a parameter its argument or its default, a declaration its
+    /// initial value, either unset. So an editor can show the names an instruction of the frame
+    /// can read, not its captures alone (design 18 §5.2, design 58 Q13); what the body does to
+    /// them later is not reported. A name one of the template's captures binds is reported as a
+    /// capture instead, and the names a reader's events are bound to not at all. Follows the
+    /// frame's [#onMatch], and the document's names are reported in [#ROOT_FRAME] as the run
+    /// begins. A template that opens no frame - one called by name, an eater, a consuming record
+    /// template - reports nothing. Only a watched run pays for it.
+    ///
+    /// @param frameId    the frame it came into scope in
+    /// @param templateId which template declared it
+    /// @param name       the name
+    /// @param value      what it held as the frame opened, or null for unset
+    /// @param parameter  whether it is a parameter rather than a declaration
+    default void onDeclared(final long frameId,
+                            final String templateId,
+                            final String name,
+                            final TypedValue value,
+                            final boolean parameter) {
+    }
+
     /// The groups a match bound, in the frame it opened — every one the match has, bound to a
     /// capture or not, so an editor can show what a pattern's groups took without the author
     /// first declaring them (design 44 §2). Follows the frame's [#onMatch]; only a watched

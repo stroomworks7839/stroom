@@ -20,11 +20,15 @@
     /* A mouse-over's fill fades in, so that sweeping the mouse over rows or buttons doesn't flicker.
        Set only in a :hover rule: leaving, selecting, focus and pressing change at once */
     --hover__transition: background-color 120ms ease-out;
+    /* How long a mark's or a crumb's highlight takes to come and go as the pointer moves over the
+       text, the templates and the output, so that sweeping across them doesn't flicker */
+    --fade__duration: .15s;
 }
 
 @media (prefers-reduced-motion: reduce) {
     :root {
         --hover__transition: none;
+        --fade__duration: 0s;
     }
 }
 

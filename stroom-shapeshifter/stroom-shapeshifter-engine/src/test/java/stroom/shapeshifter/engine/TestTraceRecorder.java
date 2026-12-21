@@ -59,6 +59,7 @@ class TestTraceRecorder {
         // A child of it, though it lies nowhere, and all that is said of either
         match(recorder, 2, 1, Instrument.UNLOCATABLE);
         recorder.onCapture(1, "t", "c", TypedValue.of("v"), 1, 0, 1);
+        recorder.onDeclared(1, "t", "p", TypedValue.of("v"), true);
         recorder.onGroups(1, "t", 1, new String[]{null}, new int[]{0}, new int[]{1});
         recorder.onMatchContent(2, new byte[]{1});
         recorder.stopTiming(1, "t", recorder.startTiming(), true, 20, 0);
@@ -67,6 +68,7 @@ class TestTraceRecorder {
 
         assertThat(recorder.frames()).isEmpty();
         assertThat(recorder.captures()).isEmpty();
+        assertThat(recorder.declared()).isEmpty();
         assertThat(recorder.groups()).isEmpty();
         assertThat(recorder.contents()).isEmpty();
         assertThat(recorder.attempts()).isEmpty();
@@ -83,11 +85,20 @@ class TestTraceRecorder {
         match(recorder, 1, Instrument.ROOT_FRAME, 0);
 
         recorder.onCapture(1, "t", "c", TypedValue.of("v"), 1, 0, 1);
+        recorder.onDeclared(1, "t", "p", TypedValue.of("v"), true);
+        recorder.onDeclared(Instrument.ROOT_FRAME, "s", "d", null, false);
         recorder.onGroups(1, "t", 1, new String[]{null}, new int[]{0}, new int[]{1});
         recorder.onMatchContent(1, new byte[]{1});
         recorder.stopTiming(1, "t", recorder.startTiming(), true, 0, 0);
 
         assertThat(recorder.captures()).hasSize(1);
+        // A declaration unset has no value and no type; the document's are always kept
+        assertThat(recorder.declared())
+                .extracting(TraceRecorder.Declared::frameId, TraceRecorder.Declared::name,
+                        TraceRecorder.Declared::value, TraceRecorder.Declared::type,
+                        TraceRecorder.Declared::parameter)
+                .containsExactly(tuple(1L, "p", "v", "string", true),
+                        tuple(Instrument.ROOT_FRAME, "d", null, null, false));
         assertThat(recorder.groups()).hasSize(1);
         assertThat(recorder.contents()).containsKey(1L);
         assertThat(recorder.attempts()).hasSize(1);

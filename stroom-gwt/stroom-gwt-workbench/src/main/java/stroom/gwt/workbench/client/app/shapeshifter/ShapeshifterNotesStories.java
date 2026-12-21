@@ -163,6 +163,14 @@ public final class ShapeshifterNotesStories {
                     play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
                             "The sample could not be read: gone"))).toBeInTheDocument());
                     play.expect(cost(play)).toHaveTextContent(BOTH);
+                    // The crumb says so as well, and aloud: a polite status a screen reader
+                    // speaks once, whole (design 18 §5.9)
+                    final Query state = play.querySelector(".breadcrumb__state");
+                    play.waitFor(() -> play.expect(state).toHaveTextContent(
+                            "the sample could not be read — see the messages"));
+                    play.expect(state).toHaveAttribute("role", "status");
+                    play.expect(state).toHaveAttribute("aria-live", "polite");
+                    play.expect(state).toHaveAttribute("aria-atomic", "true");
                 })
                 // The call's card opened and let go with Cancel: nothing changed, and the note is
                 // said as it was

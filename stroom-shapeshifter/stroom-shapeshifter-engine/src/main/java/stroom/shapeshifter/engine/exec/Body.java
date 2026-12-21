@@ -32,6 +32,7 @@ import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.function.Arguments;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.graph.CompiledCapture;
 import stroom.shapeshifter.engine.graph.CompiledCondition;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
@@ -175,7 +176,44 @@ final class Body {
         final CompiledTemplate source = source();
         if (source != null && source.declared().length > 0) {
             vars.push(source.declared(), source.initial());
+            if (instrument.traces()) {
+                reportDeclared(source, Instrument.ROOT_FRAME);
+            }
         }
+    }
+
+    /// Tell the trace what a template's entry brought into scope (design 58 Q13), in the frame
+    /// it opened: each name it declares, as it stands now the entry is made, a parameter marked
+    /// as one. A name one of its captures binds is the capture's to report; the names its
+    /// readers' events are bound to are not names an author declared, so are passed over.
+    ///
+    /// @param template the template entered, its declarations pushed
+    /// @param frameId  the frame its entry opened, or [Instrument#ROOT_FRAME] for the document
+    void reportDeclared(final CompiledTemplate template, final long frameId) {
+        for (final VarName name : template.declared()) {
+            if (!among(name, template.readers()) && !captured(name, template.captures())) {
+                instrument.onDeclared(frameId, template.template().id(), name.name(), vars.get(name),
+                        among(name, template.params()));
+            }
+        }
+    }
+
+    private static boolean captured(final VarName name, final CompiledCapture[] captures) {
+        for (final CompiledCapture capture : captures) {
+            if (capture.name().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean among(final VarName name, final VarName[] names) {
+        for (final VarName each : names) {
+            if (each.equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// Leave it, at the end of the run.

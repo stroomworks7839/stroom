@@ -16,6 +16,7 @@
 
 package stroom.gwt.workbench.client.app.shapeshifter;
 
+import stroom.gwt.workbench.framework.client.play.Play;
 import stroom.gwt.workbench.framework.client.play.Query;
 import stroom.gwt.workbench.framework.client.story.StoryContext;
 import stroom.gwt.workbench.framework.client.story.StoryLayout;
@@ -23,6 +24,8 @@ import stroom.gwt.workbench.framework.client.story.StoryRegistry;
 import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.client.component.ContentPane;
 import stroom.shapeshifter.client.component.ContentPaneController;
+import stroom.shapeshifter.client.component.VariablesPane;
+import stroom.shapeshifter.client.component.VariablesPaneController;
 import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.SampleSource;
@@ -34,6 +37,7 @@ import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
+import stroom.shapeshifter.shared.ShapeshifterTrace.Declared;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 
 import com.google.gwt.user.client.ui.Widget;
@@ -45,7 +49,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /// The `App/Shapeshifter/ShapeshifterPane` stories: a `ContentPane` with no editor around it,
-/// over a sample bound three generations deep.
+/// over a sample bound three generations deep, and the variables pane over the same sample.
 ///
 /// Apart from the rest of the editor's stories because what these show is the pane's marks, and
 /// in a screenshot of the whole tab the pane is a corner (design 18 §5.11, §5.12). They need no
@@ -95,6 +99,11 @@ public final class ShapeshifterPaneStories {
     private static final String PAIR_ID = "00000000-0000-0000-0000-000000000023";
 
     private static final String HOST_ID = "00000000-0000-0000-0000-000000000024";
+
+    // A row of the variables pane, and its type badge and value
+    private static final String VARIABLES_ROW = ".variables-pane__row";
+    private static final String VARIABLES_TYPE = ".variables-pane__type";
+    private static final String VARIABLES_VALUE = ".variables-pane__value";
 
     private ShapeshifterPaneStories() {
         // Static utility
@@ -306,7 +315,53 @@ public final class ShapeshifterPaneStories {
                     play.expect(play.querySelector(CAPTURE_VALUE)).not().toHaveClass("highlight");
                     play.expect(play.querySelector(CAPTURE_LINE)).not().toHaveClass("highlight");
                     play.expect(play.querySelector(CONTENT_BLOCK)).toHaveClass("pointing");
+                })
+                // The variables pane at a pair: every name an instruction there can read, not its
+                // captures alone (design 58 Q13). The pair's own parameter as the apply passed it
+                // and its declaration still unset come first, as a signature reads, then what its
+                // match bound; and the line's parameter under the line's section. A parameter or
+                // a declaration has no swatch, since nothing in the input is its, and says where
+                // it came from when pointed at.
+                .story("VariablesPaneShowsParametersAndDeclarations",
+                        ShapeshifterPaneStories::renderVariablesOnly)
+                .withPlay(play -> {
+                    play.waitFor(() -> play.expect(play.getByText("$sep")).toBeVisible());
+                    final Query sepRow = play.getByText("$sep").closest(VARIABLES_ROW);
+                    final Play sep = play.within(sepRow);
+                    play.expect(sep.querySelector(VARIABLES_TYPE)).toHaveTextContent("string");
+                    play.expect(sep.querySelector(VARIABLES_VALUE)).toHaveTextContent("=");
+                    play.expect(sepRow).toHaveAttribute("title",
+                            "A parameter: what the apply passed, or its default, as this match opened");
+                    play.expect(sep.querySelectorAll(".swatch").count()).toEqual(0);
+                    final Query seenRow = play.getByText("$seen").closest(VARIABLES_ROW);
+                    final Play seen = play.within(seenRow);
+                    play.expect(seen.querySelector(VARIABLES_TYPE)).toHaveTextContent("unset");
+                    play.expect(seen.querySelector(VARIABLES_VALUE)).toHaveTextContent("—");
+                    play.expect(seenRow).toHaveAttribute("title",
+                            "Declared by the template: what it held as this match opened");
+                    // The captures are as they were, swatch and all
+                    play.expect(play.within(play.getByText("$key").closest(VARIABLES_ROW))
+                            .querySelectorAll(".swatch").count()).toEqual(1);
+                    play.expect(play.querySelectorAll(".variables-pane__name").textContents())
+                            .toEqual(List.of("$sep", "$seen", "$key", "$value", "$label", "$line"));
                 });
+    }
+
+    /// The variables pane by itself, at the first pair, over [#nestedTrace()] with the names its
+    /// templates declare.
+    ///
+    /// @param context The story's context, which disposes the controller.
+    /// @return The pane.
+    private static Widget renderVariablesOnly(final StoryContext context) {
+        final VariablesPaneController controller =
+                new VariablesPaneController(new SimpleEventBus()).attach(new VariablesPane());
+        context.addCleanUp(controller::dispose);
+        final ShapeshifterTrace trace = nestedTrace().withDeclared(Arrays.asList(
+                new Declared(2, "label", "row", "string", true),
+                new Declared(4, "sep", "=", "string", true),
+                new Declared(4, "seen", null, null, false)));
+        controller.setHost(new PaneOnlyHost(new TraceModel(trace), controller::refresh, controller::setHot, 4));
+        return controller.asWidget();
     }
 
     /// The content pane by itself, over [#nestedTrace()]: no editor, no tabs, no panel — the one
@@ -330,7 +385,8 @@ public final class ShapeshifterPaneStories {
         final ContentPaneController controller =
                 new ContentPaneController(new SimpleEventBus()).attach(pane);
         context.addCleanUp(controller::dispose);
-        final PaneOnlyHost host = new PaneOnlyHost(new TraceModel(nestedTrace()), controller, cursor);
+        final PaneOnlyHost host = new PaneOnlyHost(new TraceModel(nestedTrace()), controller::refresh,
+                controller::setHot, cursor);
         controller.setHost(host);
         return controller.asWidget();
     }
@@ -404,12 +460,15 @@ public final class ShapeshifterPaneStories {
     private static final class PaneOnlyHost implements ProjectHost {
 
         private final TraceModel trace;
-        private final ContentPaneController pane;
+        private final Runnable refresh;
+        private final Consumer<Hot> light;
         private long cursor;
 
-        private PaneOnlyHost(final TraceModel trace, final ContentPaneController pane, final long cursor) {
+        private PaneOnlyHost(final TraceModel trace, final Runnable refresh, final Consumer<Hot> light,
+                             final long cursor) {
             this.trace = trace;
-            this.pane = pane;
+            this.refresh = refresh;
+            this.light = light;
             this.cursor = cursor;
         }
 
@@ -523,7 +582,7 @@ public final class ShapeshifterPaneStories {
         @Override
         public void setCursor(final long frameId) {
             cursor = frameId;
-            pane.refresh();
+            refresh.run();
         }
 
         @Override
@@ -548,7 +607,7 @@ public final class ShapeshifterPaneStories {
 
         @Override
         public void hover(final Hot hot) {
-            pane.setHot(hot);
+            light.accept(hot);
         }
 
         @Override

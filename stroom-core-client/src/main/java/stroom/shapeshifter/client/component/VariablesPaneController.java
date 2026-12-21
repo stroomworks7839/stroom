@@ -20,6 +20,7 @@ import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
+import stroom.shapeshifter.shared.ShapeshifterTrace.Declared;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 import stroom.widget.component.client.Controller;
 
@@ -32,8 +33,10 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /// The variables pane (design 18 §5.2): everything in scope at the cursor, innermost first —
-/// this match's own captures, then what each ancestor bound, each row naming the frame that
-/// bound it. A row of an outer frame is a click to that frame, where its span can be seen.
+/// this match's own parameters, declarations and captures, then what each ancestor brought into
+/// scope, each section naming the frame that did. A parameter or a declaration is shown as it
+/// stood when its match opened (design 58 Q13), a capture as it was bound. A section of an outer
+/// frame is a click to that frame, where its span can be seen.
 public class VariablesPaneController extends Controller {
 
     private VariablesPane view;
@@ -102,6 +105,11 @@ public class VariablesPaneController extends Controller {
             final long id = path.get(i);
             final Frame frame = trace.frame(id);
             final List<Row> rows = new ArrayList<>();
+            // What the template declares first, as a signature reads, then what its match bound
+            for (final Declared name : trace.declared(id)) {
+                rows.add(Row.declared(id, "$" + name.getName(), name.getType(), name.getValue(),
+                        name.isParameter(), frame == null));
+            }
             final List<Capture> captures = trace.captures(id);
             for (int c = 0; c < captures.size(); c++) {
                 final Capture capture = captures.get(c);
@@ -196,7 +204,10 @@ public class VariablesPaneController extends Controller {
         private final String value;
         private final String colour;
         private final String variable;
+        private final String origin;
 
+        /// A capture's row.
+        ///
         /// @param frameId The frame that bound it.
         /// @param index Its index in that frame's captures.
         /// @param name Its name, as shown.
@@ -206,6 +217,11 @@ public class VariablesPaneController extends Controller {
         /// @param variable The variable it bound, as `CaptureHues.variableOf` keys it.
         public Row(final long frameId, final int index, final String name, final String type, final String value,
                    final String colour, final String variable) {
+            this(frameId, index, name, type, value, colour, variable, null);
+        }
+
+        private Row(final long frameId, final int index, final String name, final String type, final String value,
+                    final String colour, final String variable, final String origin) {
             this.variable = variable;
             this.frameId = frameId;
             this.index = index;
@@ -213,6 +229,37 @@ public class VariablesPaneController extends Controller {
             this.type = type;
             this.value = value;
             this.colour = colour;
+            this.origin = origin;
+        }
+
+        /// A parameter's or a declaration's row: no colour, since nothing in the input is its, and
+        /// nothing to light.
+        ///
+        /// @param frameId   The frame whose template brought it into scope.
+        /// @param name      Its name, as shown.
+        /// @param type      Its type, or null where it was unset.
+        /// @param value     What it held as the frame opened, or null where it was unset.
+        /// @param parameter Whether it is a parameter.
+        /// @param document  Whether the document declared it, which it did as the run began.
+        /// @return The row.
+        public static Row declared(final long frameId, final String name, final String type, final String value,
+                                   final boolean parameter, final boolean document) {
+            return new Row(frameId, -1, name, type, value, null, null, document
+                    ? "Declared by the document: what it held as the run began"
+                    : parameter
+                            ? "A parameter: what the apply passed, or its default, as this match opened"
+                            : "Declared by the template: what it held as this match opened");
+        }
+
+        /// @return Whether a capture bound it, so that its text can be lit.
+        public boolean isCapture() {
+            return origin == null;
+        }
+
+        /// @return Where a parameter or a declaration came from, as the row's tooltip says it;
+        ///         null for a capture.
+        public String getOrigin() {
+            return origin;
         }
 
         public long getFrameId() {

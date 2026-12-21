@@ -174,6 +174,15 @@ final class TraceChars {
         return out;
     }
 
+    // Nothing of these is placed, so nothing is converted: they cross the wire as recorded
+    List<ShapeshifterTrace.Declared> declared() {
+        final List<ShapeshifterTrace.Declared> out = new ArrayList<>(recorder.declared().size());
+        for (final TraceRecorder.Declared d : recorder.declared()) {
+            out.add(new ShapeshifterTrace.Declared(d.frameId(), d.name(), d.value(), d.type(), d.parameter()));
+        }
+        return out;
+    }
+
     List<ShapeshifterTrace.Group> groups() {
         final List<ShapeshifterTrace.Group> out = new ArrayList<>(recorder.groups().size());
         for (final TraceRecorder.Group g : recorder.groups()) {

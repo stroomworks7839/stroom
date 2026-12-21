@@ -8,8 +8,8 @@ restate the panes' marks. Not current: §5.6's step builder, library, dialogs an
 47 §3 E; §5.13.7); §4's callback signatures (§7's answered notes); §10's library and native-records
 rows (design 44 §3a; design 51 §5, §6.1); the "child stores" of §5.2, §5.5 and §8's wireframe
 (design 35: no stores; design 58 K10); the Ctrl/Cmd-click jump to the deepest match of §5.4,
-§5.11.3, §5.12.4 and Q16 (retired, design 58 Q6). Ruled, not built: the variables pane shows parameters
-and declarations too (design 58 Q13). §5.10 keeps the first framing, the privileged source
+§5.11.3, §5.12.4 and Q16 (retired, design 58 Q6). The variables pane shows parameters and
+declarations too, as they stood when their match opened (design 58 Q13, built 2026-12-21). §5.10 keeps the first framing, the privileged source
 pane, as a record of why it failed.
 
 Written 2026-08-25 from three surveys: the the prototype Leptos editor as it actually shipped,
@@ -221,7 +221,7 @@ new artifact — the model stays `Project`, the executable stays `CompiledProjec
 
 *Amended by design 58 (2026-12-20, K10): the stores of this section ("the store is the sequence type"; a child level's captures accumulating in stores the parent sees as sequences; "what its children stored") are superseded by design 35: there are no stores, and a child's bindings do not outlive it.*
 
-*Ruled 2026-12-20 (design 58 Q13), not yet built: the pane shows the parameters and declarations bound on each frame's entry, as well as captures.*
+*Ruled 2026-12-20 (design 58 Q13), built 2026-12-21: the pane shows the parameters and declarations each frame's template brought into scope as it opened, as they stood then (unset where they were), before that frame's captures, the document's under the document. A name one of the template's captures binds is shown once, as the capture.*
 
 The editor's world is **variables, not an input**. A template never sees "the input" — it
 is handed a value by the dispatching apply-templates and matches against that. At the
@@ -592,7 +592,7 @@ section stands.*
 
 *Amended by design 58 (2026-12-20, K10): the "child stores" item of the pane's list below is superseded by design 35 (no stores; a child's bindings do not outlive it). As built, the pane has one section per frame on the cursor's path, "This match" and then "Outer scope · <frame>" for each ancestor, each listing that frame's captures.*
 
-*Ruled 2026-12-20 (design 58 Q13), not yet built: the pane shows the parameters and declarations bound on each frame's entry, as well as captures.*
+*Ruled 2026-12-20 (design 58 Q13), built 2026-12-21: the pane shows the parameters and declarations each frame's template brought into scope as it opened, as they stood then (unset where they were), before that frame's captures, the document's under the document. A name one of the template's captures binds is shown once, as the capture.*
 
 **Four quadrants** (revised 2026-08-28), all centred on the frame:
 
@@ -1186,6 +1186,10 @@ clear 4.5 with headroom, keeping their hue so identity is unchanged, and the moc
 now fails if any colour the editor puts on text drops below AA. The palette being
 user-editable is exactly why the rule belongs in a check rather than in a memory.
 
+*Amended by design 58 (K2, 2026-12-21): as built, the check is the workbench stories' axe pass,
+which runs over every story, with `ColoursTest` for the lightness the editor generates; the
+mockup suite is not what checks it. The swatches offered but not applied are not covered.*
+
 **Focus mirrors hover, and that is the whole keyboard story.** Every link here is anchored
 on a *list* — body cards, dispatch rows, variable rows — and lights something in the pane
 opposite. So focusing one fires precisely what hovering it fires: tab to a body card and
@@ -1208,10 +1212,14 @@ The rest, briefly:
 - **State changes are spoken.** A trace going stale is a button turning amber, which is
   silent; a polite live region says it once, deduplicated so a keystroke-by-keystroke edit
   does not chatter.
+  *Built 2026-12-21 (design 58 Q7): the crumb's state is a polite, atomic status, never hidden,
+  only emptied, and written only when its words change.*
 - **Motion is optional.** The 150ms fades exist to stop flicker, and to anyone who has
   asked for reduced motion they are motion — `prefers-reduced-motion` turns them off. The
   flicker they were softening is separately fixed by delegated hover (§5.5), so nothing is
   lost by removing them.
+  *Built 2026-12-21 (design 58 Q7): the marks' and the crumb's fades take their length from
+  `--fade__duration`, which `layout.css` sets to nothing under `prefers-reduced-motion`.*
 - **Structure**: the crumb is a `navigation` landmark with `aria-current` on the frame you
   are in; cards, dispatch rows and variable rows carry labels that say what they are and
   what value they hold, not just what they look like.
@@ -2082,7 +2090,7 @@ no step builder).*
 
 *Amended by design 58 (2026-12-20, K10): the wireframe's "child stores" rows are superseded by design 35 (no stores); as built the pane's sections are "This match" and one "Outer scope" for each ancestor frame.*
 
-*Ruled 2026-12-20 (design 58 Q13), not yet built: the pane shows the parameters and declarations bound on each frame's entry (the wireframe's "params" row), as well as captures.*
+*Ruled 2026-12-20 (design 58 Q13), built 2026-12-21: the pane shows the parameters and declarations each frame's template brought into scope (the wireframe's "params" row), as well as captures.*
 
 Main editor (Phase B "Design" tab). The interactive version of this — cursor, breadcrumb
 steppers, both variable panes, content-variable highlighting, capture hover-linking and

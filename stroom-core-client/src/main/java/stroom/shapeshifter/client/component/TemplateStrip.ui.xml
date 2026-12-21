@@ -59,12 +59,12 @@
                             <t:Label ui:field="matchSummary" styleName="template-strip__match-pattern"/>
                         </g:FocusPanel>
                         <!-- The match, open: its kind, then that kind's fields. Every kind's
-                             fields are here, and the kind decides which are shown. A record's
+                             fields are here, and the kind decides which are shown. A path's
                              are none: its kind is all the line says of it. -->
                         <g:FlowPanel ui:field="matchEditor" styleName="template-strip__match-editor" visible="false">
                             <l:SelectionBox ui:field="matchKindBox" ariaLabel="Kind of match"
                                             addStyleNames="template-strip__match-kind-box"
-                                            title="A regex, a delimiter or a record is written here; every other kind, and a record's fields, in the workbench"/>
+                                            title="A regex, a delimiter or a path is written here; every other kind, and a path's route, in the workbench"/>
                             <form:TextBox ui:field="matchField" addStyleNames="template-strip__match-field"
                                           ariaLabel="Match pattern"/>
                             <g:FlowPanel ui:field="delimiterFields" styleName="template-strip__match-delimiter">

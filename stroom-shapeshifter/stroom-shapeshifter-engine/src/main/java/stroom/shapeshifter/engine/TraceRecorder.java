@@ -63,6 +63,7 @@ public final class TraceRecorder implements Instrument {
 
     private final List<Frame> frames = new ArrayList<>();
     private final List<Capture> captures = new ArrayList<>();
+    private final List<Declared> declared = new ArrayList<>();
     private final List<Group> groups = new ArrayList<>();
     private final List<OutputSpan> outputs = new ArrayList<>();
     private final List<Attempt> attempts = new ArrayList<>();
@@ -119,6 +120,12 @@ public final class TraceRecorder implements Instrument {
     /// A capture bound in a frame, with its value's doc-17 type as the variable pane badges it.
     public record Capture(long frameId, String name, String value, String type, int matchIndex,
                           int contentOffset, int contentLength) {
+
+    }
+
+    /// A parameter or a declaration a frame's template brought into scope as the frame opened,
+    /// with what it held then, or a null value and type where it was unset.
+    public record Declared(long frameId, String name, String value, String type, boolean parameter) {
 
     }
 
@@ -196,9 +203,32 @@ public final class TraceRecorder implements Instrument {
         if (!keeps(frameId)) {
             return;
         }
-        // A stream is shown by what it is a window onto, never read for its text (design 50 S3)
-        final String shown = value instanceof final TypedValue.Stream stream ? stream.toString() : value.asString();
-        captures.add(new Capture(frameId, name, shown, typeOf(value), matchIndex, contentOffset, contentLength));
+        captures.add(new Capture(frameId, name, shown(value), typeOf(value), matchIndex, contentOffset,
+                contentLength));
+    }
+
+    @Override
+    public void onDeclared(final long frameId, final String templateId, final String name,
+                           final TypedValue value, final boolean parameter) {
+        if (!keeps(frameId)) {
+            return;
+        }
+        declared.add(new Declared(frameId, name, value == null
+                ? null
+                : shown(value), value == null
+                ? null
+                : typeOf(value), parameter));
+    }
+
+    // A value as the variable pane shows it. A stream is shown by what it is a window onto, never
+    // read for its text (design 50 S3); a reader's events by what reads them, and a list, map or
+    // set by what it holds, since none of them has a text form at all.
+    private static String shown(final TypedValue value) {
+        return value instanceof TypedValue.Stream
+               || value instanceof TypedValue.Events
+               || value instanceof TypedValue.Collection
+                ? value.toString()
+                : value.asString();
     }
 
     @Override
@@ -322,6 +352,11 @@ public final class TraceRecorder implements Instrument {
 
     public List<Capture> captures() {
         return Collections.unmodifiableList(captures);
+    }
+
+    /// @return The parameters and declarations each frame's template brought into scope.
+    public List<Declared> declared() {
+        return Collections.unmodifiableList(declared);
     }
 
     public List<Group> groups() {

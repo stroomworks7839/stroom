@@ -38,6 +38,11 @@
     background-color: var(--row__background-color--hovered);
 }
 
+/* A parameter or a declaration lights nothing when pointed at, so it does not look as if it would */
+.variables-pane__row--declared:hover {
+    background-color: transparent;
+}
+
 .variables-pane__name {
 }
 

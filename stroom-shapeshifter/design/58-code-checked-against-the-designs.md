@@ -1,8 +1,8 @@
 # Design 58 — The code checked against the designs
 
 Status: check done 2026-12-20 (design 57 pass 2); §5.1 ruled 2026-12-20, every question as
-proposed (§5.2). Steps 1 to 3 are built (§5.3, §5.5, §5.6, 2026-12-20 and 21); steps 4
-and 5 are not.
+proposed (§5.2). Steps 1 to 4 are built (§5.3, §5.5, §5.6, §5.7, 2026-12-20 and 21); step 5
+is not.
 
 ## 1. Why, and how
 
@@ -272,3 +272,46 @@ image a filter matches holds none and no copy can keep one an XMLParser or XSLT 
 Design 52 §10.8 justified this by the pipeline writer writing none, which is not so. Ruled: keep
 the drop, stated as a decision about the image, which is what configurations match; `EventImage`'s
 javadoc and 52 §10.8 say so. No code changes.
+
+### 5.7 Step 4, built (2026-12-21)
+
+- **K2 (Q7)** The crumb's state (`Breadcrumb.setState`) is a polite, atomic `status`. It is never
+  hidden, only emptied, since a region taken out of the page and put back as its words arrive is
+  not reliably heard; and its text is written only when the words change, since the crumb is
+  redrawn on every move of the cursor and a live region speaks whenever it is written
+  (story `ANoteStaysWhenTheSampleCannotBeRead`). The marks' three fades and the crumb's take their
+  length from `--fade__duration`, which `layout.css` sets to nothing under
+  `prefers-reduced-motion`, beside `--hover__transition`. 18 §5.9 now says the AA check is the
+  stories' axe pass. The optional story of every offered swatch (K2 (c)) is not built.
+- **K7 (Q6)** Nothing in the code: the deep jump was never built, and no tooltip, help or story
+  promised it.
+- **K12** `TemplateStrip.ui.xml`'s kind box and its comment say "path", not "record".
+- **Q13 (K10)** `Instrument.onDeclared` tells a watched run's trace what each template brought
+  into scope as its match opened: each parameter as the apply set it or at its default, and each
+  declaration as it starts, unset or not, in the frame the match opened; the document's in the
+  root frame. A declared name one of the template's captures binds is reported as the capture,
+  once, and the names a reader's events are bound to not at all. `TraceRecorder` keeps them by the
+  frames it keeps, `ShapeshifterTrace.Declared` carries them (`withDeclared`), `TraceModel` holds
+  them by frame, and the Variables pane lists them first in each frame's section, with no swatch
+  (nothing in the input is theirs), "unset" for one that held nothing, and a tooltip saying which
+  it is. An unwatched run is told nothing (`TestRun#aWatchedRunSaysWhatEachTemplateBroughtIntoScope`,
+  `#anUnwatchedRunIsToldNothingOfWhatTemplatesDeclare`, `TestTraceRecorder`,
+  `TestPreviewRun#theTraceCarriesWhatTheDocumentDeclares`,
+  `TraceModelTest#theNamesATemplateDeclaresAreKeptByFrame`, story
+  `VariablesPaneShowsParametersAndDeclarations`). A template that opens no frame (one called by
+  name, an eater, a consuming record template) reports nothing: the pane shows frames. A value is
+  as it stood when its frame opened, and the document's as the run began, so an outer frame's
+  accumulator reads as it started, not as it now holds; the rows' tooltips say which moment.
+- In passing: `CompiledTemplate`'s javadoc named a `captureNames` component that no longer exists;
+  the line is gone.
+
+**The review.** An independent read found one fault: a list, map or set has no text form, so a
+watched run of a template declaring a map with entries threw in the recorder and the preview
+failed whole. The recorder now shows a collection by what it holds
+(`TestRun#aWatchedRunShowsADeclaredMapByWhatItHolds`, failing first). Also from it: the
+document's rows say "as the run began"; the unwatched test now runs a dispatched template that
+declares and takes parameters, so the guards where matches open are exercised; the gaps above are
+named in `Instrument.onDeclared`; a parameter's or declaration's row takes no hover fill, since it
+lights nothing; and `ShapeshifterTrace.Declared` has its javadoc. Not changed: `role="status"`
+implies polite and atomic, and the extra attributes are kept as the other live regions here keep
+them; and the stale state is said once for each edit-and-run, which is as often as it changes.

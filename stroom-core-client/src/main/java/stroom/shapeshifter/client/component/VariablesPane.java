@@ -91,19 +91,28 @@ public class VariablesPane extends Component {
             for (final Row row : section.getRows()) {
                 final FlowPanel line = new FlowPanel();
                 line.addStyleName("variables-pane__row");
-                final Hot hot = Hot.capture(row.getFrameId(), row.getIndex(), row.getVariable());
-                lines.put(hot, line);
-                line.addDomHandler(event -> onHover.accept(hot), MouseOverEvent.getType());
-                line.addDomHandler(event -> onHover.accept(null), MouseOutEvent.getType());
                 final InlineLabel swatch = new InlineLabel();
-                swatch.addStyleName("swatch swatch--small");
-                CssProperties.set(swatch.getElement(), "--swatch__colour",
-                        Colours.safe(row.getColour()));
+                if (row.isCapture()) {
+                    final Hot hot = Hot.capture(row.getFrameId(), row.getIndex(), row.getVariable());
+                    lines.put(hot, line);
+                    line.addDomHandler(event -> onHover.accept(hot), MouseOverEvent.getType());
+                    line.addDomHandler(event -> onHover.accept(null), MouseOutEvent.getType());
+                    swatch.addStyleName("swatch swatch--small");
+                    CssProperties.set(swatch.getElement(), "--swatch__colour",
+                            Colours.safe(row.getColour()));
+                } else {
+                    // Nothing in the input is a parameter's or a declaration's, so there is no
+                    // colour to show and nothing to light; the empty cell keeps the columns
+                    line.addStyleName("variables-pane__row--declared");
+                    line.setTitle(row.getOrigin());
+                }
                 final InlineLabel name = new InlineLabel(row.getName());
                 name.addStyleName("variables-pane__name");
-                final InlineLabel type = new InlineLabel(row.getType() == null
-                        ? "string"
-                        : row.getType());
+                final InlineLabel type = new InlineLabel(row.getType() != null
+                        ? row.getType()
+                        : row.isCapture()
+                                ? "string"
+                                : "unset");
                 type.addStyleName("variables-pane__type");
                 final InlineLabel value = new InlineLabel(row.getValue() == null
                         ? "—"

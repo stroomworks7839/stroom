@@ -36,7 +36,7 @@
     box-decoration-break: clone;
     cursor: pointer;
     border-bottom: 2px solid transparent;
-    transition: border-bottom-color .15s ease-out;
+    transition: border-bottom-color var(--fade__duration) ease-out;
 }
 
 .mark--gap {
@@ -76,7 +76,7 @@
     box-decoration-break: clone;
     color: var(--hue);
     border-bottom: 2px solid transparent;
-    transition: border-bottom-color .15s ease-out;
+    transition: border-bottom-color var(--fade__duration) ease-out;
 }
 
 /* A capture of the current level: the rule, in the same colour the variables pane gives its
@@ -150,7 +150,7 @@
     box-decoration-break: clone;
     color: var(--hue);
     border-bottom: 2px solid transparent;
-    transition: border-bottom-color .15s ease-out;
+    transition: border-bottom-color var(--fade__duration) ease-out;
 }
 
 /* A card of the current level, at the same 75% the content pane's rule is drawn at and for the

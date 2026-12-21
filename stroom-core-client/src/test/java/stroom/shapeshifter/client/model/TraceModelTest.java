@@ -20,6 +20,7 @@ import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Attempt;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
+import stroom.shapeshifter.shared.ShapeshifterTrace.Declared;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Instruction;
 import stroom.shapeshifter.shared.ShapeshifterTrace.OutputSpan;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /// The navigator's reading of a trace: the tree, the path, and each frame's content by slicing or by its own bytes.
 class TraceModelTest {
@@ -93,6 +95,27 @@ class TraceModelTest {
         assertThat(model.encodingOf(3)).isNull();
         // A trace that says nothing is UTF-8
         assertThat(model().encodingOf(2)).isNull();
+    }
+
+    /// The names a template brought into scope are kept by the frame it opened, the document's
+    /// by the root; a trace that carries none has none anywhere (design 58 Q13).
+    @Test
+    void theNamesATemplateDeclaresAreKeptByFrame() {
+        final List<Declared> declared = List.of(
+                new Declared(TraceModel.ROOT, "total", null, null, false),
+                new Declared(1, "label", "row", "string", true),
+                new Declared(1, "seen", null, null, false));
+        final ShapeshifterTrace trace = new ShapeshifterTrace(true, true, "ab", "", List.of(
+                new Frame(1, 0, "row", "row", 1, 1, 0, 2, 0, 2, null)), List.of(), List.of(), List.of(),
+                List.of(), List.of(), 0, List.of(), List.of(), 0).withDeclared(declared);
+
+        final TraceModel model = new TraceModel(trace);
+
+        assertThat(model.declared(TraceModel.ROOT)).extracting(Declared::getName).containsExactly("total");
+        assertThat(model.declared(1)).extracting(Declared::getName, Declared::isParameter)
+                .containsExactly(tuple("label", true), tuple("seen", false));
+        assertThat(model.declared(2)).isEmpty();
+        assertThat(model().declared(TraceModel.ROOT)).isEmpty();
     }
 
     @Test

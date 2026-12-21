@@ -73,6 +73,8 @@ public class ShapeshifterTrace {
     private final String inputEncoding;
     @JsonProperty
     private final List<ShapeshifterNote> notes;
+    @JsonProperty
+    private final List<Declared> declared;
 
     /// A trace whose input is shown as UTF-8.
     public ShapeshifterTrace(final boolean compiled,
@@ -126,7 +128,7 @@ public class ShapeshifterTrace {
                              final long runNanos,
                              final String inputEncoding) {
         this(compiled, sampleRead, input, output, frames, captures, groups, outputs, attempts, instructions,
-                attemptsSeen, timings, messages, runNanos, inputEncoding, null);
+                attemptsSeen, timings, messages, runNanos, inputEncoding, null, null);
     }
 
     /// A trace, with what the compile says the project's parts cost (design 51 step 5d).
@@ -147,6 +149,8 @@ public class ShapeshifterTrace {
     /// @param runNanos      How long the run took.
     /// @param inputEncoding The encoding the input is shown in.
     /// @param notes         What the compile says the parts cost, or null where it said nothing.
+    /// @param declared      The parameters and declarations each match brought into scope, or null
+    ///                      where none did.
     @JsonCreator
     public ShapeshifterTrace(@JsonProperty("compiled") final boolean compiled,
                              @JsonProperty("sampleRead") final boolean sampleRead,
@@ -163,7 +167,8 @@ public class ShapeshifterTrace {
                              @JsonProperty("messages") final List<ShapeshifterMessage> messages,
                              @JsonProperty("runNanos") final long runNanos,
                              @JsonProperty("inputEncoding") final String inputEncoding,
-                             @JsonProperty("notes") final List<ShapeshifterNote> notes) {
+                             @JsonProperty("notes") final List<ShapeshifterNote> notes,
+                             @JsonProperty("declared") final List<Declared> declared) {
         this.compiled = compiled;
         this.sampleRead = sampleRead;
         this.input = input;
@@ -180,6 +185,7 @@ public class ShapeshifterTrace {
         this.runNanos = runNanos;
         this.inputEncoding = inputEncoding;
         this.notes = notes;
+        this.declared = declared;
     }
 
     /// This trace, with what the compile says the project's parts cost (design 51 step 5d).
@@ -188,7 +194,17 @@ public class ShapeshifterTrace {
     /// @return The trace with them.
     public ShapeshifterTrace withNotes(final List<ShapeshifterNote> notes) {
         return new ShapeshifterTrace(compiled, sampleRead, input, output, frames, captures, groups, outputs,
-                attempts, instructions, attemptsSeen, timings, messages, runNanos, inputEncoding, notes);
+                attempts, instructions, attemptsSeen, timings, messages, runNanos, inputEncoding, notes, declared);
+    }
+
+    /// This trace, with the parameters and declarations each match brought into scope (design 58
+    /// Q13), which the variables pane lists beside the captures.
+    ///
+    /// @param declared The names, or null where none was brought into scope.
+    /// @return The trace with them.
+    public ShapeshifterTrace withDeclared(final List<Declared> declared) {
+        return new ShapeshifterTrace(compiled, sampleRead, input, output, frames, captures, groups, outputs,
+                attempts, instructions, attemptsSeen, timings, messages, runNanos, inputEncoding, notes, declared);
     }
 
     /// Whether the project compiled; when it did not, only the messages are meaningful.
@@ -261,6 +277,12 @@ public class ShapeshifterTrace {
     ///         did not say.
     public List<ShapeshifterNote> getNotes() {
         return notes;
+    }
+
+    /// @return The parameters and declarations each match's template brought into scope as the
+    ///         match opened, and the document's in frame 0; null where none was.
+    public List<Declared> getDeclared() {
+        return declared;
     }
 
     /// A match: a frame, its parent by id (0 is the document), and where its content is.
@@ -419,6 +441,68 @@ public class ShapeshifterTrace {
 
         public String getType() {
             return type;
+        }
+    }
+
+    /// A parameter or a declaration a frame's template brought into scope as the frame opened
+    /// (design 58 Q13): its name, what it held then and that value's type, both null where it was
+    /// unset, and whether it is a parameter. Frame 0 is the document's. A name a capture binds is
+    /// a [Capture] instead.
+    @JsonInclude(Include.NON_NULL)
+    public static class Declared {
+
+        @JsonProperty
+        private final long frameId;
+        @JsonProperty
+        private final String name;
+        @JsonProperty
+        private final String value;
+        @JsonProperty
+        private final String type;
+        @JsonProperty
+        private final boolean parameter;
+
+        /// @param frameId   The frame whose template brought it into scope; 0 for the document.
+        /// @param name      Its name.
+        /// @param value     What it held as the frame opened, or null where it was unset.
+        /// @param type      That value's type, or null where it was unset.
+        /// @param parameter Whether it is a parameter.
+        @JsonCreator
+        public Declared(@JsonProperty("frameId") final long frameId,
+                        @JsonProperty("name") final String name,
+                        @JsonProperty("value") final String value,
+                        @JsonProperty("type") final String type,
+                        @JsonProperty("parameter") final boolean parameter) {
+            this.frameId = frameId;
+            this.name = name;
+            this.value = value;
+            this.type = type;
+            this.parameter = parameter;
+        }
+
+        /// @return The frame whose template brought it into scope; 0 for the document.
+        public long getFrameId() {
+            return frameId;
+        }
+
+        /// @return Its name.
+        public String getName() {
+            return name;
+        }
+
+        /// @return What it held as the frame opened, or null where it was unset.
+        public String getValue() {
+            return value;
+        }
+
+        /// @return That value's type, or null where it was unset.
+        public String getType() {
+            return type;
+        }
+
+        /// @return Whether it is a parameter rather than a declaration.
+        public boolean isParameter() {
+            return parameter;
         }
     }
 

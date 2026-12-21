@@ -1564,6 +1564,9 @@ final class Level {
             reportGroups(candidate, match, matchCount, frameId, content);
         }
         enter(candidate);
+        if (traced) {
+            body.reportDeclared(candidate, frameId);
+        }
         bindCaptures(candidate, match, matchCount, frameId, content);
         final long before = out.sink().position();
         if (instrument == Instrument.NONE) {
@@ -1761,6 +1764,9 @@ final class Level {
         // Declared before the captures bind, so a template capturing a name it declares — a
         // recursive walk keeping each level's own — binds this execution's, not the outer one's.
         enter(candidate);
+        if (traced) {
+            body.reportDeclared(candidate, frameId);
+        }
         bindCaptures(candidate, match, matchCount, frameId, content);
         final long before = out.sink().position();
         if (instrument == Instrument.NONE) {

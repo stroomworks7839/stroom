@@ -53,8 +53,6 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// @param clearNames   the captures' lists a first match restarts: every list-declared binding but a
 ///                     key-value one, which names its own. The compiler's array, never written;
 ///                     handed out rather than copied because the run iterates it per record
-/// @param captureNames every binding's name, which a recursive apply shadows. The compiler's
-///                     array, on the same terms
 /// @param declared     the names the template's entry declares, restored on its exit: its
 ///                     declarations, then the names its readers' events are bound to
 /// @param initial      what each declared name starts as, null for unset

@@ -72,6 +72,23 @@ class TestPreviewRun {
         assertThat(files(directory)).isEmpty();
     }
 
+    /// The trace carries what each template brought into scope as its match opened (design 58
+    /// Q13): the document's declaration, and not the names its readers' events are bound to,
+    /// which no author declared.
+    @Test
+    void theTraceCarriesWhatTheDocumentDeclares(@TempDir final Path directory) {
+        final String declaring = TWICE.replace("\"match\": \"source\",",
+                "\"match\": \"source\", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],");
+
+        final ShapeshifterTrace trace = preview(declaring, directory, RECORDS.length, 100);
+
+        assertThat(trace.getOutput()).isEqualTo("1212");
+        assertThat(trace.getDeclared())
+                .extracting(ShapeshifterTrace.Declared::getFrameId, ShapeshifterTrace.Declared::getName,
+                        ShapeshifterTrace.Declared::getValue, ShapeshifterTrace.Declared::isParameter)
+                .containsExactly(tuple(0L, "seen", null, false));
+    }
+
     /// A record past the bound is shown compiled but not run, with no output and why.
     @Test
     void aRecordReadInOrderPastTheBoundIsShownNotRun(@TempDir final Path directory) throws IOException {

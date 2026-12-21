@@ -238,7 +238,8 @@ final class PreviewRun {
                 chars.captures(), chars.groups(), chars.outputs(), chars.attempts(),
                 chars.instructions(),
                 recorder.attemptsSeen(),
-                timings(recorder), messages, runNanos, shown.charset().name());
+                timings(recorder), messages, runNanos, shown.charset().name())
+                .withDeclared(chars.declared());
     }
 
     private static List<ShapeshifterTrace.Timing> timings(final TraceRecorder recorder) {

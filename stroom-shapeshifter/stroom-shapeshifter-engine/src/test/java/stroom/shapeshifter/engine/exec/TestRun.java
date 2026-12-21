@@ -30,6 +30,7 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.RootPlan;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -122,6 +124,24 @@ class TestRun {
                "match": {"regex": {"pattern": "(\\\\w)=(\\\\w+)\\\\n"}},
                "captures": [{"name": "field", "select": {"group": 2}}],
                "body": [{"append": {"name": "items", "select": {"parts": [{"last": {"of": "field"}}]}}}]}]}
+            """;
+
+    /// A document that declares, dispatching to a template that takes a parameter passed, one at
+    /// its default, a declaration, and a declared name its capture binds (design 58 Q13).
+    private static final String DECLARING = """
+            {"name": "declared", "version": 5,
+             "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "declarations": [{"name": "total", "type": "scalar"}],
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                 "mode": "row", "with-param": [["label", {"parts": [{"text": "row"}]}]]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
+               "param": [{"name": "label"}, {"name": "sep", "default": "="}],
+               "declarations": [{"name": "seen", "type": "scalar"}, {"name": "key", "type": "scalar"}],
+               "match": {"delimiter": {"delimiter": "\\n"}},
+               "captures": [{"name": "key", "select": {"group": 1}}],
+               "body": [{"value-of": {"parts": [{"capture": {"var_id": "key", "group": 0}}]}}]}]}
             """;
 
     /// The document calling JSON on its input and dispatching the reader's events twice (design 51
@@ -441,6 +461,90 @@ class TestRun {
                 .filteredOn(group -> lines.contains(group.frameId()) && group.index() == 2)
                 .extracting(TraceRecorder.Group::contentOffset, TraceRecorder.Group::contentLength)
                 .containsExactly(tuple(2, 2), tuple(2, 2), tuple(2, 2), tuple(2, 2), tuple(2, 2));
+    }
+
+    /// A watched run says what each match's template brought into scope as the match opened
+    /// (design 58 Q13): a parameter the apply passed, one at its default, and a declaration still
+    /// unset, each in the frame that opened; the document's in the root frame. A declared name a
+    /// capture binds is the capture's, and is not said twice.
+    @Test
+    void aWatchedRunSaysWhatEachTemplateBroughtIntoScope() {
+        final TraceRecorder recorder = new TraceRecorder();
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        final List<Message> messages = Run.stream(compile(DECLARING),
+                new ByteArrayInputStream("a\nb\n".getBytes(StandardCharsets.UTF_8)), new XmlByteSink(output),
+                recorder, RunMode.NORMAL, Services.NONE);
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("ab");
+        final List<Long> rows = recorder.frames().stream().map(TraceRecorder.Frame::id).toList();
+        assertThat(rows).hasSize(2);
+        assertThat(recorder.declared())
+                .extracting(TraceRecorder.Declared::frameId, TraceRecorder.Declared::name,
+                        TraceRecorder.Declared::value, TraceRecorder.Declared::type,
+                        TraceRecorder.Declared::parameter)
+                .containsExactlyInAnyOrder(
+                        tuple(Instrument.ROOT_FRAME, "total", null, null, false),
+                        tuple(rows.get(0), "label", "row", "string", true),
+                        tuple(rows.get(0), "sep", "=", "string", true),
+                        tuple(rows.get(0), "seen", null, null, false),
+                        tuple(rows.get(1), "label", "row", "string", true),
+                        tuple(rows.get(1), "sep", "=", "string", true),
+                        tuple(rows.get(1), "seen", null, null, false));
+        assertThat(recorder.captures()).extracting(TraceRecorder.Capture::name).containsExactly("key", "key");
+    }
+
+    /// A declaration that starts with something in it is shown by what it holds, never read as
+    /// text, which a collection has no form as: a lookup map declared with entries, watched, runs
+    /// as it does unwatched (design 58 step 4's review).
+    @Test
+    void aWatchedRunShowsADeclaredMapByWhatItHolds() {
+        final String project = """
+                {"name": "lookup", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "declarations": [{"name": "months", "type": "map",
+                                     "entries": [{"from": "Jan", "to": "01"}]}],
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "row"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
+                   "match": {"delimiter": {"delimiter": "\\n"}},
+                   "body": [{"value-of": {"parts": [{"text": "x"}]}}]}]}
+                """;
+        final TraceRecorder recorder = new TraceRecorder();
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        final List<Message> messages = Run.stream(compile(project),
+                new ByteArrayInputStream("a\n".getBytes(StandardCharsets.UTF_8)), new XmlByteSink(output),
+                recorder, RunMode.NORMAL, Services.NONE);
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("x");
+        assertThat(recorder.declared()).singleElement().satisfies(declared -> {
+            assertThat(declared.name()).isEqualTo("months");
+            assertThat(declared.type()).isEqualTo("map");
+            assertThat(declared.value()).contains("Jan").contains("01");
+        });
+    }
+
+    /// An unwatched run is told nothing of them: they are reported only where the run is traced.
+    @Test
+    void anUnwatchedRunIsToldNothingOfWhatTemplatesDeclare() {
+        final List<String> told = new ArrayList<>();
+        final Instrument positionsOnly = new Instrument() {
+            @Override
+            public void onDeclared(final long frameId, final String templateId, final String name,
+                                   final TypedValue value, final boolean parameter) {
+                told.add(name);
+            }
+        };
+
+        Run.stream(compile(DECLARING), new ByteArrayInputStream("a\nb\n".getBytes(StandardCharsets.UTF_8)),
+                new XmlByteSink(new ByteArrayOutputStream()), positionsOnly, RunMode.NORMAL, Services.NONE);
+
+        assertThat(told).isEmpty();
     }
 
     // A streamed run of the input read once in order

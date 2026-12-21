@@ -82,6 +82,12 @@ public class Breadcrumb extends Component {
 
     public Breadcrumb() {
         initWidget(BINDER.createAndBindUi(this));
+        // The run's state is announced as well as shown (design 18 §5.9): politely, once, and
+        // whole. It is never hidden, only emptied, since a region taken out of the page and
+        // put back as its text arrives is not reliably heard.
+        state.getElement().setAttribute("role", "status");
+        state.getElement().setAttribute("aria-live", "polite");
+        state.getElement().setAttribute("aria-atomic", "true");
         // The stepping tab's own buttons and titles, for the same gesture over matches.
         stepFirst.setSvg(SvgImage.FAST_BACKWARD);
         stepFirst.setTitle("First match");
@@ -188,11 +194,18 @@ public class Breadcrumb extends Component {
         }
     }
 
+    /// Says the run's state (stale, running, failed, matched nothing), or nothing.
+    ///
+    /// @param text What to say; null to say nothing.
     public void setState(final String text) {
-        state.setText(text == null
+        final String said = text == null
                 ? ""
-                : text);
-        state.setVisible(text != null);
+                : text;
+        // Written only when it changes: the crumb is redrawn on every move of the cursor, and a
+        // live region speaks each time its text is written, even with the same words.
+        if (!said.equals(state.getText())) {
+            state.setText(said);
+        }
     }
 
 
