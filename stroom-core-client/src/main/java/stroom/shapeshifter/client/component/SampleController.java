@@ -224,13 +224,7 @@ public class SampleController extends Controller {
             return;
         }
         final Project trial = Templates.readExperiment(host.getProject(), reader, dispatch);
-        if (newSubject("read\u0000" + ProjectText.print(trial))) {
-            // The last subject's trace is no answer for this one: until this one's comes, a repaint
-            // would draw its matches as records
-            trace = null;
-            drawn = null;
-            requested = null;
-        }
+        newSubject("read\u0000" + ProjectText.print(trial));
         if (view.getSample().equals(seed)) {
             seed = "";
             seedEncoding = null;
@@ -271,11 +265,16 @@ public class SampleController extends Controller {
                 .exec();
     }
 
-    // A subject other than the one shown: what was isolated and found of the last goes with it
+    // A subject other than the one shown: what was isolated and found of the last goes with it,
+    // and so does its trace, which is no answer for this one: until this one's comes, a repaint
+    // would draw the last subject's matches under this one's colour and labels (design 59 E6)
     private boolean newSubject(final String key) {
         final boolean changed = !Objects.equals(key, subjectKey);
         if (changed) {
             subjectKey = key;
+            trace = null;
+            drawn = null;
+            requested = null;
             isolatedGroup = RegexController.NO_GROUP;
             isolatedLabel = null;
             pointedLabel = null;
@@ -438,20 +437,24 @@ public class SampleController extends Controller {
                 .method(res -> res.preview(request))
                 .onSuccess(result -> {
                     running = false;
+                    if (runAgain) {
+                        // Something moved meanwhile - the text, or the subject: this answer is not
+                        // kept, so no repaint before the follow-up's draws it under the wrong
+                        // template (design 59 E6), and the follow-up paints. Nor is it the answer
+                        // held for its key, so the follow-up asks again even where nothing in the
+                        // key moved (its review, H1)
+                        runAgain = false;
+                        requested = null;
+                        run();
+                        return;
+                    }
                     trace = result;
                     progress = null;
-                    if (!runAgain && matchedNowhere(result)) {
+                    if (matchedNowhere(result)) {
                         askProgress(template, sample);
                         return;
                     }
-                    if (runAgain) {
-                        // Something moved meanwhile - the text, or the subject: the follow-up
-                        // paints, so this answer is never shown under the wrong template.
-                        runAgain = false;
-                        run();
-                    } else {
-                        paint();
-                    }
+                    paint();
                 })
                 .onFailure(error -> {
                     running = false;

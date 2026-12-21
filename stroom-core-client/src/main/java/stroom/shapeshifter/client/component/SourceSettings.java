@@ -17,7 +17,10 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.Project;
 import stroom.widget.component.client.Component;
+import stroom.widget.form.client.InputChecks;
+import stroom.widget.form.client.InvalidInputs;
 import stroom.widget.form.client.TextBox;
 import stroom.widget.selection.client.SelectionBox;
 import stroom.widget.text.client.Label;
@@ -32,6 +35,7 @@ import com.google.gwt.user.client.ui.Widget;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 public class SourceSettings extends Component {
 
@@ -39,6 +43,12 @@ public class SourceSettings extends Component {
     };
 
     private static final Binder BINDER = GWT.create(Binder.class);
+    private static final Function<String, String> VERSION_CHECK =
+            InputChecks.wholeNumberFrom(1, Integer.MAX_VALUE);
+    private static final Function<String, String> BUFFER_SIZE_CHECK =
+            InputChecks.wholeNumberFrom(Project.SourceConfig.MIN_BUFFER_SIZE, Integer.MAX_VALUE);
+    private static final Function<String, String> COUNT_CHECK =
+            InputChecks.wholeNumberFrom(1, Integer.MAX_VALUE);
 
 
     @UiField
@@ -70,6 +80,10 @@ public class SourceSettings extends Component {
 
     public SourceSettings() {
         initWidget(BINDER.createAndBindUi(this));
+        // A number that is not one is refused, under its field, and Save with it (design 59 E13)
+        version.setInvalidReason(VERSION_CHECK);
+        bufferSize.setInvalidReason(BUFFER_SIZE_CHECK);
+        maxSequenceEntries.setInvalidReason(COUNT_CHECK);
         name.addValueChangeHandler(event -> onName(event));
         version.addValueChangeHandler(event -> onVersion(event));
         bufferSize.addValueChangeHandler(event -> onBufferSize(event));
@@ -84,10 +98,24 @@ public class SourceSettings extends Component {
         }
         advancedToggle.setExpanded(false);
         advancedToggle.addClickHandler(event -> {
+            // A folded field is one Save cannot take the author to, so one holding a number
+            // that is not one keeps Advanced open (design 59 T2 review)
+            if (advancedToggle.isExpanded() && advancedHoldsInvalidInput()) {
+                InvalidInputs.show(VERSION_CHECK.apply(version.getText()) != null
+                        ? version
+                        : maxSequenceEntries);
+                return;
+            }
             advancedChosen = !advancedToggle.isExpanded();
             showAdvanced(advancedChosen);
         });
         setError(null);
+    }
+
+    // Whether a field under Advanced holds a number that is not one
+    private boolean advancedHoldsInvalidInput() {
+        return VERSION_CHECK.apply(version.getText()) != null
+               || COUNT_CHECK.apply(maxSequenceEntries.getText()) != null;
     }
 
     // The tuning and compatibility settings, shown or folded away under their heading
@@ -166,20 +194,42 @@ public class SourceSettings extends Component {
         name.setText(value);
     }
 
+    /// Whether a number field holds text that is not a number it may be, said under the field: the
+    /// settings are not taken until it is put right.
+    ///
+    /// @return whether one does
+    public boolean holdsInvalidInput() {
+        // The checks themselves, not the boxes' reasons, which a disabled box does not give
+        return VERSION_CHECK.apply(version.getText()) != null
+               || BUFFER_SIZE_CHECK.apply(bufferSize.getText()) != null
+               || COUNT_CHECK.apply(maxSequenceEntries.getText()) != null;
+    }
+
+    // A box's whole number as its check reads it, or null; read whether or not it is enabled,
+    // and the getters' callers ask holdsInvalidInput first
+    private static Integer wholeNumber(final TextBox box) {
+        final Long number = InputChecks.parseWholeNumber(box.getText());
+        return number == null || number > Integer.MAX_VALUE || number < Integer.MIN_VALUE
+                ? null
+                : number.intValue();
+    }
+
     public int getVersion() {
-        return Integer.parseInt(version.getText().trim());
+        return wholeNumber(version);
     }
 
     public void setVersion(final int value) {
         version.setText(String.valueOf(value));
+        InvalidInputs.showReason(version);
     }
 
     public int getBufferSize() {
-        return Integer.parseInt(bufferSize.getText().trim());
+        return wholeNumber(bufferSize);
     }
 
     public void setBufferSize(final int value) {
         bufferSize.setText(String.valueOf(value));
+        InvalidInputs.showReason(bufferSize);
     }
 
     public boolean isIgnoreErrors() {
@@ -242,11 +292,12 @@ public class SourceSettings extends Component {
     }
 
     public int getMaxSequenceEntries() {
-        return Integer.parseInt(maxSequenceEntries.getText().trim());
+        return wholeNumber(maxSequenceEntries);
     }
 
     public void setMaxSequenceEntries(final int value) {
         maxSequenceEntries.setText(String.valueOf(value));
+        InvalidInputs.showReason(maxSequenceEntries);
     }
 
 

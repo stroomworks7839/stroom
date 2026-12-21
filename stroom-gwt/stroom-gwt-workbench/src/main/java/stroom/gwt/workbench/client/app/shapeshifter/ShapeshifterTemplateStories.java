@@ -249,6 +249,65 @@ public final class ShapeshifterTemplateStories {
                     play.expect(play.querySelectorAll("[style*='url(']").count()).toBe(0);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
+                // A buffer size that is not one is refused, said under it, and Save takes the author
+                // to it; it was parsed, the error caught, and Save saved the last size taken
+                // (design 59 E13)
+                .story("ABufferSizeThatIsNotANumberIsRefused",
+                        context -> ShapeshifterEditorStories.render(context, false))
+                .withPlay(play -> {
+                    play.waitFor(() -> play.expect(play.getByText("Settings",
+                            ShapeshifterEditorStories.TEMPLATE_NAME)).toBeVisible());
+                    play.click(play.getByText("Settings", ShapeshifterEditorStories.TEMPLATE_NAME));
+                    final Query name = play.getByLabelText("Project name");
+                    play.waitFor(() -> play.expect(name).toBeVisible());
+                    play.type(name, "x");
+                    final Query buffer = play.getByLabelText("Buffer size");
+                    play.clear(buffer);
+                    play.type(buffer, "lots");
+                    play.tab();
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
+                            "Must be a whole number from 4 to"))).toBeInTheDocument());
+                    final Query save = play.getByRole("button", "Save");
+                    play.waitFor(() -> play.expect(save).not().toHaveAttribute("aria-disabled"));
+                    play.click(save);
+                    play.waitFor(() -> play.expect(buffer).toHaveFocus());
+                    play.expect(buffer).toHaveValue("lots");
+                    ShapeshifterEditorStories.expectNoProblems(play);
+                })
+                // A lock reaches the regex's group rows built before it: their names could still
+                // be typed, and the edit was dropped (design 59 E12)
+                .story("ALockReachesTheGroupRows", context -> ShapeshifterEditorStories.render(context, false))
+                .withPlay(play -> {
+                    ShapeshifterEditorStories.selectTemplate(play, "pair");
+                    play.click(ShapeshifterEditorStories.workbenchButton(play));
+                    final Query name = play.querySelector(
+                            ".regex__groups > .group-row:nth-child(2) .group-row__capture-name");
+                    play.waitFor(() -> play.expect(name).not().toBeNull());
+                    play.expect(name).toBeEnabled();
+                    play.run("lock the document, without reading it again", () ->
+                            ShapeshifterEditorStories.host().setReadOnly(true));
+                    play.waitFor(() -> play.expect(name).toBeDisabled());
+                    ShapeshifterEditorStories.expectNoProblems(play);
+                })
+                // An advance that is not a number is refused, said under its row, and the advance
+                // held stands; it was read as 0 (design 59 E13)
+                .story("AnAdvanceThatIsNotANumberIsRefused", context -> ShapeshifterEditorStories.render(context,
+                        false))
+                .withPlay(play -> {
+                    ShapeshifterEditorStories.selectTemplate(play, "pair");
+                    play.click(ShapeshifterEditorStories.workbenchButton(play));
+                    final Query advance = play.querySelector(".regex__row .edit-form__limit-input");
+                    play.waitFor(() -> play.expect(advance).not().toBeNull());
+                    play.clear(advance);
+                    play.type(advance, "x");
+                    play.tab();
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
+                            "Must be a whole number from 0 to"))).toBeVisible());
+                    play.expect(advance).toHaveValue("x");
+                    // Nothing was taken from it: the document has no edit to save
+                    play.expect(play.getByRole("button", "Save")).toHaveAttribute("aria-disabled", "true");
+                    ShapeshifterEditorStories.expectNoProblems(play);
+                })
                 // A template moved to another mode from its settings is listed under that mode
                 .story("ATemplateChangesMode", context -> ShapeshifterEditorStories.render(context, false))
                 .withPlay(play -> {

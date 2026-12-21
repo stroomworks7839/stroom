@@ -66,4 +66,33 @@ class TestInputChecks {
         assertThat(check.apply("1.5")).isEqualTo(reason);
         assertThat(check.apply("0")).isEqualTo(reason);
     }
+
+    @Test
+    void aWholeNumberInRangeIsKeptAndAnythingElseRefused() {
+        // Design 59 E13: a Shapeshifter number field turned "x" into 0
+        final Function<String, String> check = InputChecks.wholeNumberFrom(4, 100);
+
+        assertThat(check.apply("4")).isNull();
+        assertThat(check.apply(" 100 ")).isNull();
+        assertThat(check.apply("3")).isEqualTo("Must be a whole number from 4 to 100");
+        assertThat(check.apply("101")).isNotNull();
+        assertThat(check.apply("4.5")).isNotNull();
+        assertThat(check.apply("x")).isNotNull();
+        assertThat(check.apply("")).isNotNull();
+        // Numbers a double reads that an int parse refuses are refused here too: the check and
+        // the read of the box are one (design 59 T2 review)
+        assertThat(check.apply("5.0")).isNotNull();
+        assertThat(check.apply("1e1")).isNotNull();
+        assertThat(check.apply("5d")).isNotNull();
+    }
+
+    @Test
+    void aWholeNumberIsDigitsAndNothingElse() {
+        assertThat(InputChecks.parseWholeNumber(" 42 ")).isEqualTo(42L);
+        assertThat(InputChecks.parseWholeNumber("-3")).isEqualTo(-3L);
+        assertThat(InputChecks.parseWholeNumber("5.0")).isNull();
+        assertThat(InputChecks.parseWholeNumber("")).isNull();
+        assertThat(InputChecks.parseWholeNumber(null)).isNull();
+        assertThat(InputChecks.parseWholeNumber("1234567890123456789")).isNull();
+    }
 }

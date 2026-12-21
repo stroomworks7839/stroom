@@ -497,6 +497,16 @@ public final class ShapeshifterPaneStories {
         }
 
         @Override
+        public boolean isRunning() {
+            return false;
+        }
+
+        @Override
+        public boolean runFailed() {
+            return false;
+        }
+
+        @Override
         public String colourOverride(final String templateId) {
             return null;
         }

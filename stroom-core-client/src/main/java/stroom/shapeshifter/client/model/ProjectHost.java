@@ -132,6 +132,17 @@ public interface ProjectHost {
     /// Whether the project has changed since the trace was made.
     boolean isStale();
 
+    /// Whether a run is in flight.
+    ///
+    /// @return whether a run has been asked for and not answered
+    boolean isRunning();
+
+    /// Whether the last run failed, so that the trace shown, if any, is an earlier project's
+    /// (design 59 E5).
+    ///
+    /// @return whether the last run failed
+    boolean runFailed();
+
     /// The selected frame — the cursor — as a frame id; [TraceModel#ROOT] for the document.
     long cursor();
 

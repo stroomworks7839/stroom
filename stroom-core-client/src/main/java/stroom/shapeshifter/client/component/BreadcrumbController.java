@@ -82,6 +82,10 @@ public class BreadcrumbController extends Controller {
         if (trace == null) {
             view.setSegments(List.of());
             view.setStepper(null, 0, 0);
+            if (host != null && host.runFailed() && !host.isRunning()) {
+                view.setState("The last run failed — Run to try again.");
+                return;
+            }
             view.setState(host != null && host.isStale()
                     ? "running…"
                     : host != null && host.getSampleSource() != null
@@ -113,6 +117,11 @@ public class BreadcrumbController extends Controller {
             view.setStepper(stepping.label, frame == null
                     ? 0
                     : stepping.frames.indexOf(frame) + 1, stepping.frames.size());
+        }
+        // A failed run leaves the trace an earlier project's, which is said first (design 59 E5)
+        if (host.runFailed() && !host.isRunning()) {
+            view.setState("the last run failed — this is an earlier run's; Run to try again");
+            return;
         }
         view.setState(host.isStale()
                 ? "stale — the definition has moved on; running…"

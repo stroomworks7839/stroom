@@ -71,7 +71,6 @@ public class PartsController
         super(eventBus);
         this.view = view;
         initWidget(view);
-        watch(Contexts.READ_ONLY, readOnly -> this.readOnly = readOnly);
         view.setOnSelect(this::onSelect);
         view.setOnOpen(this::onOpen);
         this.partEditorProvider = partEditorProvider;
@@ -84,6 +83,11 @@ public class PartsController
         upButton = view.getToolbar().button(SvgImage.UP, "Move up: earlier in the sequence", () -> {
         });
         downButton = view.getToolbar().button(SvgImage.DOWN, "Move down: later in the sequence", () -> {
+        });
+        watch(Contexts.READ_ONLY, readOnly -> {
+            this.readOnly = readOnly;
+            // The toolbar follows the lock both ways (design 59 E12)
+            enableButtons();
         });
         enableButtons();
         own(addButton.addClickHandler(e -> {

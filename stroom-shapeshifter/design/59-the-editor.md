@@ -1,8 +1,8 @@
 # Design 59 — The editor: how the Shapeshifter editor is put together, and how it should be
 
 Status: proposed 2026-12-21; §7 ruled 2026-12-21, every question as recommended (ledger
-59/Q1 to Q8); T1 built 2026-12-21 (§6.1). Answers design 55 Q9 (a second analysis, of the
-editor and the wire DTOs, after Q6 to Q8 were ruled). Next: T2 and T3, before design 55's hot
+59/Q1 to Q8); T1 built 2026-12-21 (§6.1), T2 (§6.2). Answers design 55 Q9 (a second analysis, of the
+editor and the wire DTOs, after Q6 to Q8 were ruled). Next: T3, before design 55's hot
 steps (Q4).
 
 *Five read-only analyses (the editor's model layer; body and instruction editing; the document
@@ -400,6 +400,37 @@ T7:** the E1 and decimal tests prove the helpers, not their wiring (`buildNode` 
 Gate: config, engine and client tests; Checkstyle on the three modules and the workbench; all
 354 Shapeshifter stories with the GWT compile, run again after the review's fixes.
 
+### 6.2 T2, as built (2026-12-21)
+
+| | Fix | Proved by |
+|---|---|---|
+| E4 | `ShapeshifterDesignController` counts the checks asked for; a validation answered after a later check, or once there is a sample, is dropped | story `ShapeshifterRun/ALateValidationSaysNothing` |
+| E5 | `runFailed`: a failed run leaves the trace stale and says so in the crumb and the pane; an edit made during it is run; a forgotten sample clears the run queued and the failure; a run answered after its sample was let go of is dropped. `ProjectHost` gains `isRunning` and `runFailed` | stories `ShapeshifterRun/ARunThatFailsSaysTheTraceShownIsAnEarlierOnes`, `AnEditDuringARunThatFailsIsRun` |
+| E6 | `SampleController.newSubject` clears the last subject's trace for any subject; a reply that a follow-up replaces is not kept, and not held as its key's answer | story `ShapeshifterRun/ASlowTrialIsDrawn`, which does not reach H1 (below) |
+| E11 | `MatchEditorController.replaceIfUnchanged`: an explode or print answer is taken only where the template still holds the match asked of; otherwise the picker shows the kind it holds | none (§8) |
+| E12 | `ClauseRow` and `GroupRow` take `setEnabled`, which `ClauseListPanel` and `Regex` call on a lock; the parts toolbar follows the lock both ways | story `ShapeshifterTemplate/ALockReachesTheGroupRows` |
+| E13 | `InputChecks.wholeNumberFrom` and `parseWholeNumber` (one reading for the check and the read); the settings' numbers refused under their fields, Save taking the author there, Advanced not folded over one; the regex advance refused, said under its row, the advance held standing | `TestInputChecks`; stories `ShapeshifterTemplate/ABufferSizeThatIsNotANumberIsRefused`, `AnAdvanceThatIsNotANumberIsRefused`, and the read-only stories |
+| E18 | `PatternTreeController.printRegex` keys its request on the tree and the library | none (§8) |
+
+**Review (read-only, independent), applied:** a reply dropped for a follow-up left its key held,
+so a second try of the same subject drew nothing (H1); a disabled advance box, or `5.0`, reached
+`Integer.valueOf` and threw, which two read-only stories caught in the first gate (H2: one whole
+number reading in `InputChecks`); the advance said nothing (M1: a line under its row, as no form
+group holds it); a folded Advanced hid an invalid field from Save (M2); a forgotten sample left
+"the last run failed" (M3); E4's story only asserted an absence (L1: the fresh answer's message is
+asserted too); invalid advance text could reach another template through a non-regex one (L2); a
+reason outlived the text it was said of (L3); a dropped conversion left the picker on the kind
+chosen (L4); a run answered after its sample was let go of was drawn (L5, older than T2). **Left:**
+H1 has no regression test: its story was found to pass without the fix, as selecting the template
+shown does not try the sample again, and it was renamed for what it does show. E11 and E18 have no
+story: the first needs a reply slowed past an edit in the match editor, the
+second a part changed by undo while the tree is shown; both are read from the code, and §8 says so.
+
+Gate: the widget and client tests; Checkstyle on the client, widget and workbench modules; all 361
+Shapeshifter stories with the GWT compile, then the run stories again after their timing fixes.
+`AnEditDuringARunThatFailsIsRun` asserts that the edit's run was asked for, which the code before
+T2 never asked.
+
 ---
 
 ## 7. Questions for the owner
@@ -423,6 +454,7 @@ Gate: config, engine and client tests; Checkstyle on the three modules and the w
 
 - E10's consequence (what a crafted colour can make CSS fetch) and E14's reach (whether a real
   run decodes non-UTF-8 own content) were not tried.
-- E11, E18 and the inferred items under §4.1 are read from the code, not timed or reproduced.
+- E11, E18 and the inferred items under §4.1 are read from the code, not timed or reproduced;
+  T2 fixed E11 and E18 without a story for either, and its review's H1 without one (§6.2).
 - The trace's size at its caps (§4.9) is an estimate.
 - Keyboard activation through the twice-wired toolbar buttons (§4.4) was not checked.

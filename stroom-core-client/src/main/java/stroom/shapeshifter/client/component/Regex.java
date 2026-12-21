@@ -19,6 +19,7 @@ package stroom.shapeshifter.client.component;
 import stroom.shapeshifter.client.model.GroupRowData;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.component.client.Component;
+import stroom.widget.form.client.InputChecks;
 import stroom.widget.form.client.TextArea;
 import stroom.widget.form.client.TextBox;
 import stroom.widget.text.client.Html;
@@ -43,6 +44,7 @@ import com.google.gwt.user.client.ui.Widget;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
@@ -50,6 +52,8 @@ public class Regex
         extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
+    private static final Function<String, String> ADVANCE_CHECK =
+            InputChecks.wholeNumberFrom(0, Integer.MAX_VALUE);
 
     private Runnable onChange = () -> {
     };
@@ -77,6 +81,8 @@ public class Regex
     @UiField
     Label error;
     @UiField
+    Label advanceError;
+    @UiField
     LinkButton explode;
     @UiField
     TickBox dotAll;
@@ -97,6 +103,9 @@ public class Regex
         pattern.addValueChangeHandler(event -> onPattern(event));
         caseInsensitive.addValueChangeHandler(event -> onCaseInsensitive(event));
         dotAll.addValueChangeHandler(event -> onDotAll(event));
+        // A number that is not one is refused, never read as 0 (design 59 E13)
+        advance.setInvalidReason(ADVANCE_CHECK);
+        advanceError.setVisible(false);
         advance.addValueChangeHandler(event -> onAdvance(event));
         explode.setOnClick(this::onExplode);
         setError(null);
@@ -176,7 +185,19 @@ public class Regex
     }
 
     private void onAdvance(final ValueChangeEvent<String> e) {
+        sayAdvance();
         changed();
+    }
+
+    // Why the advance typed is not kept, under its row, or nothing where it is (design 59 E13)
+    private void sayAdvance() {
+        final String reason = getAdvance() == null
+                ? ADVANCE_CHECK.apply(advance.getText())
+                : null;
+        advanceError.setText(reason == null
+                ? ""
+                : reason);
+        advanceError.setVisible(reason != null);
     }
 
     private void onExplode() {
@@ -197,6 +218,11 @@ public class Regex
         dotAll.setEnabled(!readOnly);
         advance.setEnabled(!readOnly);
         explode.setEnabled(!readOnly);
+        // The rows built before the lock take it too, or a name typed in one moves the row while
+        // the controller refuses it (design 59 E12)
+        for (final GroupRow row : groupRows) {
+            row.setEnabled(!readOnly);
+        }
     }
 
     public String getPattern() {
@@ -223,16 +249,21 @@ public class Regex
         dotAll.setValue(value);
     }
 
-    public int getAdvance() {
-        try {
-            return Integer.parseInt(advance.getText().trim());
-        } catch (final NumberFormatException e) {
-            return 0;
-        }
+    /// The advance typed, or null while the text is not one, when the last value read stands.
+    ///
+    /// @return the advance, or null
+    public Integer getAdvance() {
+        // Read as the check reads it, enabled or not: a box the lock has disabled still holds text
+        final Long number = InputChecks.parseWholeNumber(advance.getText());
+        return number == null || number < 0 || number > Integer.MAX_VALUE
+                ? null
+                : number.intValue();
     }
 
     public void setAdvance(final int value) {
         advance.setText(String.valueOf(value));
+        // A reason said for the text replaced goes with it
+        sayAdvance();
     }
 
     public void setError(final String text) {

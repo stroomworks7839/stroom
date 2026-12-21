@@ -21,6 +21,8 @@
                 <b:LinkButton ui:field="explode" addStyleNames="add-button" text="explode into the tree ›"
                               title="Rewrite this regex as the pattern tree it is: meaning preserved, text not"/>
             </g:FlowPanel>
+            <!-- Why the advance typed is not kept: it sits in no form group to say so -->
+            <t:Label ui:field="advanceError" styleName="workbench-form__error"/>
         </g:FlowPanel>
         <g:FlowPanel styleName="workbench-form__section">
             <t:Html styleName="workbench-form__heading">Groups <span class="workbench-form__heading-note">(a name beside a group declares it and captures the group into it; blank captures nothing)</span></t:Html>

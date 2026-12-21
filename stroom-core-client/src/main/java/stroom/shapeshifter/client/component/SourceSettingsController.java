@@ -105,6 +105,10 @@ public class SourceSettingsController extends Controller {
         if (reading || host == null || host.getProject() == null || readOnly) {
             return;
         }
+        if (view.holdsInvalidInput()) {
+            // The field says why, and the last settings taken stand until it is put right
+            return;
+        }
         final Project project = host.getProject();
         try {
             final SourceConfig source = new SourceConfig(

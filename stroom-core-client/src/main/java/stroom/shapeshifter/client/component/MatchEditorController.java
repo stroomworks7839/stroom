@@ -41,6 +41,7 @@ import com.google.web.bindery.event.shared.EventBus;
 
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -317,7 +318,7 @@ public class MatchEditorController extends Controller {
         switch (kind) {
             case TREE:
                 if (match instanceof MatchExpression.Regex regex) {
-                    explode(regex, exploded -> replace(template, new MatchExpression.Pattern(exploded)),
+                    explode(regex, exploded -> replaceIfUnchanged(template, new MatchExpression.Pattern(exploded)),
                             error -> failed(kind, match, error));
                 } else {
                     replace(template, new MatchExpression.Pattern(node));
@@ -327,7 +328,7 @@ public class MatchEditorController extends Controller {
                 if (node instanceof PatternNode.Regex regex) {
                     replace(template, new MatchExpression.Regex(regex.pattern(), regex.flags(), 0));
                 } else {
-                    print(node, text -> replace(template, new MatchExpression.Regex(text, null, 0)),
+                    print(node, text -> replaceIfUnchanged(template, new MatchExpression.Regex(text, null, 0)),
                             error -> failed(kind, match, error));
                 }
                 break;
@@ -341,6 +342,18 @@ public class MatchEditorController extends Controller {
 
     private void replace(final Template template, final MatchExpression match) {
         host.replace(host.withTemplate(Templates.withMatch(template, match)));
+    }
+
+    // An answer from the engine, taken only where the template still holds the match it was asked
+    // of: an edit made while it was on its way, or a lock, is not undone by it (design 59 E11)
+    private void replaceIfUnchanged(final Template asked, final MatchExpression match) {
+        final Template now = host.template(asked.id());
+        if (now != null && !readOnly && Objects.equals(now.match(), asked.match())) {
+            replace(now, match);
+        } else if (now != null && templateId != null && templateId.equals(now.id())) {
+            // The picker shows the kind the template still holds
+            view.setKind(MatchKind.of(now.match()));
+        }
     }
 
     private void refuse(final MatchKind kind, final MatchExpression match) {

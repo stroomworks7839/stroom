@@ -39,6 +39,36 @@ public final class InputChecks {
         };
     }
 
+    /// @param min The least the number may be.
+    /// @param max The most the number may be.
+    /// @return A check that the text is a whole number from `min` to `max`, e.g. `5` for 1 to 10.
+    public static Function<String, String> wholeNumberFrom(final long min, final long max) {
+        final String reason = "Must be a whole number from " + min + " to " + max;
+        return text -> {
+            final Long number = parseWholeNumber(text);
+            return number == null || number < min || number > max
+                    ? reason
+                    : null;
+        };
+    }
+
+    /// The one reading of a whole number that [#wholeNumberFrom(long, long)] checks, for the code
+    /// that then reads the box: digits, with a minus sign or not, and spaces around them. `5.0`
+    /// and `1e2` are not whole numbers here, so a check and a read cannot disagree.
+    ///
+    /// @param text Text that may be a whole number.
+    /// @return The number, or null if the text isn't one, or is too large for a long.
+    public static Long parseWholeNumber(final String text) {
+        if (text == null) {
+            return null;
+        }
+        final String trimmed = text.trim();
+        if (!trimmed.matches("-?[0-9]{1,18}")) {
+            return null;
+        }
+        return Long.valueOf(trimmed);
+    }
+
     /// @param example An example list, e.g. `1000000,100,10`, for the reason.
     /// @return A check that the text is blank, or whole numbers of 1 or more separated by commas.
     public static Function<String, String> wholeNumberList(final String example) {

@@ -108,6 +108,13 @@ public class ClauseRow extends Composite {
         value.setText(clause.getValue());
         as.setValue(clause.getAs(), false);
         showOp(clause.getOp());
+        setEnabled(enabled);
+    }
+
+    /// Whether the row can be edited: a lock reaches a row already built (design 59 E12).
+    ///
+    /// @param enabled whether it can
+    public void setEnabled(final boolean enabled) {
         variable.setEnabled(enabled);
         negated.setEnabled(enabled);
         op.setEnabled(enabled);

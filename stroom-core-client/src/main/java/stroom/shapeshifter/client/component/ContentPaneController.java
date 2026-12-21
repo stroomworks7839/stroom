@@ -108,9 +108,9 @@ public class ContentPaneController extends Controller {
             return;
         }
         if (trace == null) {
-            view.showEmpty(host.isStale()
+            view.showEmpty(host.isRunning() || host.isStale() && !host.runFailed()
                     ? "running…"
-                    : "The last run failed — Run on the crumb to try again.");
+                    : "The last run failed — Run to try again.");
             return;
         }
         final long cursor = host.cursor();

@@ -85,7 +85,7 @@ public class GroupRow extends Composite {
         name.getElement().setPropertyString("placeholder", data.getSyntaxName() == null
                 ? "declaration"
                 : data.getSyntaxName());
-        name.setEnabled(enabled);
+        setEnabled(enabled);
         if (data.getIndex() == 0) {
             arrow.setVisible(false);
             name.setVisible(false);
@@ -102,6 +102,13 @@ public class GroupRow extends Composite {
                 onPoint.accept(RegexController.NO_GROUP);
             }
         }, MouseOutEvent.getType());
+    }
+
+    /// Whether the group's name can be edited: a lock reaches a row already built (design 59 E12).
+    ///
+    /// @param enabled whether it can
+    public void setEnabled(final boolean enabled) {
+        name.setEnabled(enabled);
     }
 
     /// @param lit Whether the row's group is the one shown alone: pointed at, here or in the

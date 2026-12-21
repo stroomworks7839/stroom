@@ -163,6 +163,11 @@ public class ShapeshifterDesignController
     private boolean stale;
     private boolean running;
     private boolean runAgain;
+    // Whether the last run failed, so the trace shown, if any, is an earlier project's
+    private boolean runFailed;
+    // Counts the engine checks asked for, so a validation answered after a later one was asked
+    // says nothing (design 59 E4)
+    private int checks;
     private Hot hot;
 
     // Navigation states - (frame, selected template), the two things that make this tab show
@@ -593,6 +598,7 @@ public class ShapeshifterDesignController
 
     /// The engine's opinion of the project: a run when there is a sample, a validation otherwise.
     private void check() {
+        checks++;
         if (sampleSource != null) {
             stale = true;
             refreshTrace();
@@ -1057,6 +1063,7 @@ public class ShapeshifterDesignController
             trace = null;
             cursor = TraceModel.ROOT;
             stale = false;
+            runFailed = false;
             refreshTrace();
             validate.update();
         } else {
@@ -1094,10 +1101,22 @@ public class ShapeshifterDesignController
                 .method(res -> res.preview(request))
                 .onSuccess(result -> {
                     running = false;
+                    if (sampleSource == null) {
+                        // The sample was let go of while the run was on its way: its answer is of
+                        // no sample now, and the validation's messages stand (the T2 review, L5)
+                        runAgain = false;
+                        stale = false;
+                        refreshTrace();
+                        return;
+                    }
                     if (!result.isSampleRead() && forgetRememberedSample()) {
                         // A sample that cannot be read comes back as a successful answer carrying
                         // the fact (the project may be sound), so the recovery belongs here and
-                        // not in onFailure, where no transport error ever arrives.
+                        // not in onFailure, where no transport error ever arrives. An edit made
+                        // meanwhile was of a run with this sample, which is gone; the next sample
+                        // runs once, not twice (design 59 E5)
+                        runAgain = false;
+                        runFailed = false;
                         stale = false;
                         refreshTrace();
                         return;
@@ -1105,6 +1124,7 @@ public class ShapeshifterDesignController
                     trace = new TraceModel(result);
                     trace.setCursor(cursor);
                     stale = false;
+                    runFailed = false;
                     lastMessages = result.getMessages();
                     messages.setMessages(sourceError, lastMessages);
                     // The run's compile says what the parts cost, as a validation does; the strip
@@ -1127,12 +1147,18 @@ public class ShapeshifterDesignController
                     }
                 })
                 .onFailure(error -> {
-                    // No trace to be stale against; the crumb and the pane say the run failed.
+                    // The trace shown, if any, is an earlier project's, so it stays stale and the
+                    // crumb and the pane say the run failed; an edit made meanwhile is still run,
+                    // as it would have been after a run that answered (design 59 E5)
                     running = false;
-                    runAgain = false;
-                    stale = false;
+                    runFailed = true;
+                    stale = trace != null;
                     AlertEvent.fireError(this, "The run failed: " + error.getMessage(), null);
                     refreshTrace();
+                    if (runAgain) {
+                        runAgain = false;
+                        run();
+                    }
                 })
                 .owner(this)
                 .exec();
@@ -1146,6 +1172,16 @@ public class ShapeshifterDesignController
     @Override
     public boolean isStale() {
         return stale || running;
+    }
+
+    @Override
+    public boolean isRunning() {
+        return running;
+    }
+
+    @Override
+    public boolean runFailed() {
+        return runFailed;
     }
 
     @Override
@@ -1363,10 +1399,16 @@ public class ShapeshifterDesignController
             return;
         }
         final String text = ProjectText.print(project);
+        final int asked = checks;
         restFactory
                 .create(RESOURCE)
                 .method(res -> res.validate(text))
                 .onSuccess(result -> {
+                    // An answer about a project edited since, or once there is a sample whose runs
+                    // say the messages, is not the project's now (design 59 E4)
+                    if (asked != checks || sampleSource != null) {
+                        return;
+                    }
                     lastMessages = result.getMessages();
                     messages.setMessages(sourceError, lastMessages);
                     // Drawn again only when they change: a validation follows every edit, and the

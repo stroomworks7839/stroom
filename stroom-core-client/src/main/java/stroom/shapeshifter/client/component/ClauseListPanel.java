@@ -164,6 +164,10 @@ public class ClauseListPanel extends Component {
         add.setEnabled(enabled);
         join.setEnabled(enabled);
         json.setEnabled(enabled);
+        // The rows built before the lock take it too, or an edit in one is dropped (design 59 E12)
+        for (final ClauseRow row : rowWidgets) {
+            row.setEnabled(enabled);
+        }
     }
 
     public void setNames(final List<String> names) {

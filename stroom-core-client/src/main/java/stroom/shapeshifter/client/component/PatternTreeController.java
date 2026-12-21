@@ -720,21 +720,24 @@ public class PatternTreeController
 
     private void printRegex() {
         final String text = ProjectText.printPatternNode(root);
-        if (text.equals(printed)) {
+        final String library = ProjectText.printPatterns(host.getProject());
+        // The request is the tree and the library its refs name: a part changed by undo or the
+        // Source tab changes the regex as surely as the tree does (design 59 E18)
+        final String asked = text + '\u0000' + library;
+        if (asked.equals(printed)) {
             return;
         }
-        printed = text;
+        printed = asked;
         restFactory
                 .create(RESOURCE)
-                .method(res -> res.print(new ShapeshifterPatternRequest(text, false, false,
-                        ProjectText.printPatterns(host.getProject()))))
+                .method(res -> res.print(new ShapeshifterPatternRequest(text, false, false, library)))
                 .onSuccess(result -> {
-                    if (text.equals(printed)) {
+                    if (asked.equals(printed)) {
                         view.setRegex(result.getText());
                     }
                 })
                 .onFailure(error -> {
-                    if (text.equals(printed)) {
+                    if (asked.equals(printed)) {
                         view.setRegex("— " + error.getMessage());
                     }
                 })

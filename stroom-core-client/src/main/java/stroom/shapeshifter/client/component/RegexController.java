@@ -73,6 +73,8 @@ public class RegexController
 
     private ProjectHost host;
     private String templateId;
+    // The template whose regex the form last showed
+    private String formTemplateId;
     private Runnable onExplode;
     private IntConsumer onGroupSelect;
     private IntConsumer onGroupPoint = group -> {
@@ -169,7 +171,14 @@ public class RegexController
         }
         view.setCaseInsensitive(regex.flags().caseInsensitive());
         view.setDotAll(regex.flags().dotAll());
-        if (regex.advance() != view.getAdvance()) {
+        // Text that is not a number is the author's to put right, and stays, but not into
+        // another template, judged by the one the form last showed (design 59 E13, its review)
+        final boolean switched = !id.equals(formTemplateId);
+        formTemplateId = id;
+        final Integer shown = view.getAdvance();
+        if (shown == null
+                ? switched
+                : shown != regex.advance()) {
             view.setAdvance(regex.advance());
         }
         inspect(regex);
@@ -285,9 +294,13 @@ public class RegexController
         if (template == null || readOnly || !(template.match() instanceof MatchExpression.Regex)) {
             return;
         }
+        // An advance that is not a number keeps the one held (design 59 E13)
+        final Integer advance = view.getAdvance();
         final MatchExpression.Regex regex = new MatchExpression.Regex(view.getPattern(),
                 new RegexFlags(view.isCaseInsensitive(), view.isDotAll()),
-                Math.max(0, view.getAdvance()));
+                advance == null
+                        ? ((MatchExpression.Regex) template.match()).advance()
+                        : advance);
         if (regex.equals(template.match())) {
             return;
         }
