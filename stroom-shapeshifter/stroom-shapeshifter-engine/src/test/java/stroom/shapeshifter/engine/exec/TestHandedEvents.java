@@ -17,7 +17,6 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
@@ -31,6 +30,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.format.json.JsonFormat;

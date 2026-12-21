@@ -16,13 +16,13 @@
 
 package stroom.shapeshifter.engine.bench;
 
-import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.AvroContainers;
 import stroom.shapeshifter.engine.fixture.FixtureLedger;
 import stroom.shapeshifter.engine.fixture.ProtobufMessages;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.output.OutputSink;
 
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.DynamicMessage;

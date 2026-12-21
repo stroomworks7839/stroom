@@ -1,8 +1,10 @@
 # Design 55 — The components: how Shapeshifter is put together, and how it should be
 
-Status (design 57, 2026-12-20): partly built; the analysis (§1 to §5, §7) is current. Of the plan
-(§6) S1 and S2 are built (S2 2026-12-21, §6.2), with the step budget of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are
-ruled as proposed (§8) and the rest is not built, Q7's key spelling still to be put to the owner.
+Status (design 57, 2026-12-20): partly built; the analysis (§1 to §5, §7) is current, but for
+the cycles §2.3, §2.4 and C2 to C4, C6 and part of C8 describe, which S4 removed (§6.3). Of the plan
+(§6) S1, S2 and S4 are built (S2 2026-12-21, §6.2; S4 the same day, §6.3), with the step budget
+of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and the rest is not
+built, Q7's key spelling still to be put to the owner.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -342,13 +344,13 @@ stands apart.
 
 | Id | Finding | Evidence | Severity |
 |---|---|---|---|
-| C2 | The engine's root package is both top and bottom. | K1, K2. `value/package-info` says `value` "depends on nothing above the model"; `output/package-info` describes depending "on the root package's sink contract"; the root's own says `Severity` lives there (it is in `config`). | structural |
-| C3 | `Codecs` is in `match` and is a value-level utility. | K3, K4. `match/package-info` says the package "depends on nothing above `value`". | structural |
-| C4 | `match` is not a component. | `Codecs` and `PatternKey` have nothing to do with matching at run time and `exec` uses neither; the code that makes a match from a `CompiledMatch`, and `BinaryCasts`, live in `exec`. | local |
+| C2 | The engine's root package is both top and bottom. (*closed by S4, §6.3*) | K1, K2. `value/package-info` says `value` "depends on nothing above the model"; `output/package-info` describes depending "on the root package's sink contract"; the root's own says `Severity` lives there (it is in `config`). | structural |
+| C3 | `Codecs` is in `match` and is a value-level utility. (*closed by S4, §6.3*) | K3, K4. `match/package-info` says the package "depends on nothing above `value`". | structural |
+| C4 | `match` is not a component. (*closed by S4: `Codecs` and `PatternKey` moved out, `BinaryCasts` in, §6.3*) | `Codecs` and `PatternKey` have nothing to do with matching at run time and `exec` uses neither; the code that makes a match from a `CompiledMatch`, and `BinaryCasts`, live in `exec`. | local |
 | C5 | `pipeline` ⇄ `pipeline.function`. | K6. | structural, small |
-| C6 | The format seam is wider than it says, and its name misleads. | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
+| C6 | The format seam is wider than it says, and its name misleads. (*`function` and root edges closed by S4; the name is Q5, §6.3*) | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
 | C7 | Regex internals lean on each other by accident. | `NodeTree`, `PikeVm` and both backtrackers return `PlanRunner.NO_MATCH`; `NodeTree` borrows `Nfa.ANCHOR_*`; `Reverse` asks `NfaCompiler.byteSafe`. Public `BytePattern.analyse`/`ambiguities()` return `internal.Analysis.Violation`. K5. | local |
-| C8 | Single edges pointing the wrong way. | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
+| C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4; the rest stands, §6.3*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
 
 ### 4.3 Facts with more than one source
 
@@ -437,7 +439,7 @@ No new module and no new layer. Changes from §2 are marked **+** (arrives), **�
 | `value` | **+** `Codecs` | `text`, `output` |
 | `function` | **+** `UNLOCATABLE` on `FunctionContext` | `value` |
 | `format` (the seam; name is Q5) | **+** `Picks`, the shared open step and passing tail; **−** the `function` edge (`SIGNATURE`, `refuseNamesOf`) | `value`, `text`, `output` |
-| `report` **new** | `Message`, `Instrument`, `TraceRecorder` | `value`, `output` (`TraceRecorder` uses `OutputSink`) |
+| `report` **new** | `Message`, `Instrument`, `TraceRecorder` | `value`, `output` (`TraceRecorder` uses `OutputSink`), `function` (*S4: `Instrument.UNLOCATABLE` is `FunctionContext`'s; a tier above it, §6.3*) |
 | `match` | `MatchResult`, `Splitter`, **+** `BinaryCasts`; **−** `Codecs`, `PatternKey` | `value`, `text`, `format` |
 | `pattern` **new** | `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` | `text` |
 | `graph` | unchanged vocabulary; **+** hoisted behavioural fields; editor notes as one record | `value`, `format`, `text`, `function`, `report` |
@@ -527,7 +529,7 @@ steps do not depend on it unless stated.
 | **S1** Contain the step budget. **Done 2026-12-20** (design 54 B4, §14.10), naming the mode rather than the template: a catch at each match would grow the matching methods, so the level catches; tested through the run, not yet through the parser element or preview | C1 | Catch `MatchLimitException` in `Run.run` beside the other six, as the run's last FATAL message naming the template (the minimum; Q2 asks whether a record should instead be treated as unmatched, and whether the budget should be per attempt). Regression tests first: a catastrophic backreference pattern through `Shapeshifter.run`, through the parser element, and through preview. | Cold: one catch outside every loop. Behaviour visible to authors. | The new tests fail before and pass after; functional gate. |
 | **S2** Pin the measured sizes. **Done 2026-12-21** (§6.2): measured, probed, and two comments found untrue | C30 | One test reading the compiled classes with the JDK's `java.lang.classfile` (no new dependency) asserting each constraint the comments record: `Level.bindCaptures` above the hot-method size; `Level.regexMatch`, `match`, `partsMatch`, `Body.body`, `Body.apply`, `NodeTree.Machine.cannotStartAt` below theirs, each with a named margin. | None at run time. The numbers must come from one real `javap`. A JDK update may move javac's output and fail the test: that is the test working. | The test itself. Q3. |
 | **S3** Make the documents true; delete dead vocabulary | C31, C37, C38, C39, part of C35 | Rewrite the six `package-info` files (after S4, to state the new order) and the stale javadoc; add the missing header; delete the `multiline` chain, `isOnePass`, `isByteScanSafe()`, `tier()`, `Replacer.pattern()`, the test-only reader constructors; rename `WHERE_LOADED`; state `ByteMatcher`'s deliberate duplication once at its head; rename `*Test` classes to `Test*`. Performance rationale in comments is kept word for word. | Cold. `tier()` and `Replacer.pattern()` have test callers to rewrite. Q4 for the regex public surface. | Functional gate. |
-| **S4** Break the cycles by moving types | C2, C3, C4, C6, part of C8 | `OutputSink` → `output`. `Codecs` → `value`. `Message`, `Instrument`, `TraceRecorder` → `report`. `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` → `pattern`. `BinaryCasts` → `match`. `UNLOCATABLE` declared on `FunctionContext`, `Instrument`'s aliasing it. `RecordFormat.SIGNATURE` to the compiler that uses it and `refuseNamesOf` to the caller holding both registries. Then a layering test in the style of `TestFormatSeam` that reads the engine's class files and fails on any upward reference, so the order in §5.1 is enforced, not described. | No method body changes, so no inlining change is expected (inferred; confirm with S2 and one `PrintInlining` diff). Public API: about 20 import lines in the pipeline, more in tests and xmlbench. `BinaryCasts`, `PatternCompiler` and its `Compiled` record become public. | Functional gate; the new layering test; stage (1). |
+| **S4** Break the cycles by moving types. **Done 2026-12-21** (§6.3) | C2, C3, C4, C6, part of C8 | `OutputSink` → `output`. `Codecs` → `value`. `Message`, `Instrument`, `TraceRecorder` → `report`. `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` → `pattern`. `BinaryCasts` → `match`. `UNLOCATABLE` declared on `FunctionContext`, `Instrument`'s aliasing it. `RecordFormat.SIGNATURE` to the compiler that uses it and `refuseNamesOf` to the caller holding both registries. Then a layering test in the style of `TestFormatSeam` that reads the engine's class files and fails on any upward reference, so the order in §5.1 is enforced, not described. | No method body changes, so no inlining change is expected (inferred; confirm with S2 and one `PrintInlining` diff). Public API: about 20 import lines in the pipeline, more in tests and xmlbench. `BinaryCasts`, `PatternCompiler` and its `Compiled` record become public. | Functional gate; the new layering test; stage (1). |
 | **S5** `compile`'s classes by job | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
 | **S6** Regex: name the route, one compile path | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
 | **S7** The pipeline's packages and its one launcher | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
@@ -578,6 +580,44 @@ engine's test reaches into no regex internals; S2's row asked for one test. A fa
 question, not a bug: the probe comes before any raised number. Not owed here, and for the owner:
 whether `match`, like `apply`, is to be taken back under 325 (S11(d) moves it whole). A
 single fork shows what C2 did in that fork, no more; `win_sec` is bimodal across forks.
+
+### 6.3 S4, built (2026-12-21)
+
+Ruled 2026-12-21: structure before performance. The component work (S4, S3, S5, S9, S7, S8,
+then §3 kept as the component guide) is done first, cold; S15 follows the engine's structure,
+Q9 follows S15, and the hot steps S10 to S14 come last, each probe and benchmark on the owner's
+word.
+
+The moves are as S4's row: `OutputSink` to `output`; `Codecs` to `value`; `Message`,
+`Instrument` and `TraceRecorder` to the new `report`; `PatternKey`, `PatternCompiler`,
+`PatternPrint`, `PatternExplode` and `PatternInfo` to the new `pattern`; `BinaryCasts` to
+`match`, public with `PatternCompiler` and its `Compiled`. Their tests went with them
+(`TestTraceRecorder` to `report`; `PatternInfoTest`, `PatternPrintTest`, `PatternExplodeTest`
+to `pattern`). `UNLOCATABLE` is declared on `FunctionContext`, which documented it as its own
+contract, and `Instrument`'s is that constant; `LocationFunction` reads the function's.
+`SIGNATURE` is `BodyCompiler`'s, its one reader.
+
+One deviation: `refuseNamesOf` stays on `FormatRegistry`, taking a `Predicate<String>` (is this
+name a function's) where it took the `FunctionRegistry`. The row moved it to "the caller
+holding both registries", but there are two, `Compiler` and the pipeline's `StroomFormats`, and
+the rule and its message would then be written twice. The predicate drops the `function` edge,
+which was the point, and keeps the rule in one place.
+
+The order of §5.1 is held by `TestEngineLayers`, in the engine's root test package. It reads
+the engine's class files and fails on any reference to a package beside or above the class's
+own, and on any package not given a tier, so a new package is placed by a decision written
+there. Its tiers, from the bottom: `text` and `ds3`; `output`; `value`; `function`, `format`
+and `pattern`; `report` and `match`; `graph`; `compile` and `exec`; the root. `report` sits
+above `function` for the unlocatable offset: `Instrument`'s alias keeps `FunctionContext` in its
+constant pool, so the edge is real and the tier holds it (§5.1's `report` row is corrected). The
+test holds the order, not §5.1's list of edges: a new downward edge passes. A probe reference from `value` to `exec` failed it. The
+constant-pool walk `TestFormatSeam` had is now `ClassReferences`, shared by both.
+
+No method body changed: `TestMethodSizes` passes unchanged. S4's row also asked for one
+`PrintInlining` diff; it is not run, its own probe left to the owner's word with the hot steps.
+The package documents that named a moved type are corrected, and `report` and `pattern` have
+their own; S3 rewrites them all. `Body.variable`'s `XmlByteSink` is now a downward reference,
+as §5.1 says, and the root imports nothing of `pattern`.
 
 ---
 

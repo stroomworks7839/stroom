@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 

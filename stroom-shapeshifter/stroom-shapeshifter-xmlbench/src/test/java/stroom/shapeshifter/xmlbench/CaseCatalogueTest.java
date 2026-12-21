@@ -17,10 +17,10 @@
 package stroom.shapeshifter.xmlbench;
 
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;

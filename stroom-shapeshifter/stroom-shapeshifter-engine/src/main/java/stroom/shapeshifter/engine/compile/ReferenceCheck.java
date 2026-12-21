@@ -28,11 +28,11 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Signature;
+import stroom.shapeshifter.engine.report.Message;
 
 import java.util.ArrayList;
 import java.util.HashMap;

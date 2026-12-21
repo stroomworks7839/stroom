@@ -14,10 +14,9 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine;
+package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.Template.RegexFlags;
-import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.regex.BytePattern;
 import stroom.shapeshifter.regex.Encoding;
 import stroom.shapeshifter.regex.Flag;

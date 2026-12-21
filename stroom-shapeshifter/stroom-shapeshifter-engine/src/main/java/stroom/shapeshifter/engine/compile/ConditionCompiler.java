@@ -19,7 +19,7 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.engine.graph.CompiledCondition;
 import stroom.shapeshifter.engine.graph.CompiledOperand;
-import stroom.shapeshifter.engine.match.PatternKey;
+import stroom.shapeshifter.engine.pattern.PatternKey;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.BytePattern;

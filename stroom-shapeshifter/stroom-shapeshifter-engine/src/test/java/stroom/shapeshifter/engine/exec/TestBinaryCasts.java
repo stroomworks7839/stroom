@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.BinaryCast;
+import stroom.shapeshifter.engine.match.BinaryCasts;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;

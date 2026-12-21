@@ -16,11 +16,11 @@
 
 package stroom.shapeshifter.xmlbench;
 
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.SaxEventSink;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;

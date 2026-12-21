@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine;
+package stroom.shapeshifter.engine.output;
 
 import stroom.shapeshifter.engine.text.Encoding;
 
@@ -78,7 +78,7 @@ public interface OutputSink {
     }
 
     /// What a position is (design 20 §5): a byte offset when the target is bytes, an event ordinal
-    /// when it is events. One [Instrument] contract, told which it is speaking.
+    /// when it is events. One `Instrument` contract, told which it is speaking.
     enum Unit {
         BYTES,
         EVENTS

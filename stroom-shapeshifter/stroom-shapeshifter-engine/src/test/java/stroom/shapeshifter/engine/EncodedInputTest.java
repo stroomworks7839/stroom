@@ -21,6 +21,8 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.output.ByteSink;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
 

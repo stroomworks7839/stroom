@@ -18,6 +18,8 @@
 
 package stroom.shapeshifter.engine.format;
 
+import stroom.shapeshifter.engine.ClassReferences;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -28,15 +30,10 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.attribute.InnerClassInfo;
 import java.lang.classfile.constantpool.ClassEntry;
-import java.lang.classfile.constantpool.PoolEntry;
-import java.lang.classfile.constantpool.StringEntry;
-import java.lang.classfile.constantpool.Utf8Entry;
 import java.lang.reflect.AccessFlag;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,7 +41,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,11 +55,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// runs this, handing it each format's compiled classes, and each format module's `check`
 /// depends on that task.
 ///
-/// Read from the class files, with the JDK's own `java.lang.classfile`: every class a class
-/// uses, called, made, named in a signature or a type argument, is in its constant pool, and a
-/// comment or a string never is. What a class file does not keep is a compile-time constant,
-/// a `static final` primitive or string, which the compiler copies in: a format that read one of
-/// the engine's would pass here, holding the value and no reference.
+/// Read from the class files ([ClassReferences]): a format that read one of the engine's
+/// compile-time constants may pass here, holding the value and no reference.
 class TestFormatSeam {
 
     /// What of the rest of Stroom a format may use, besides the seam and its own package, with the
@@ -81,8 +74,6 @@ class TestFormatSeam {
             "com/google/inject/AbstractModule",
             "com/google/inject/PrivateModule");
     private static final String MODULE_PREFIX = "stroom-shapeshifter-format-";
-    /// A class named in a descriptor or a signature.
-    private static final Pattern NAMED = Pattern.compile("L(stroom/[\\w/$]+)[;<]");
     private static final String FIXTURES = "stroom/shapeshifter/engine/fixture/seam/";
 
     @Test
@@ -210,37 +201,9 @@ class TestFormatSeam {
     /// The classes of Stroom a class uses that are neither the seam, the named few nor its
     /// module's package or one below it.
     private static Set<String> outsideTheSeam(final ClassModel model, final String modulePackage) {
-        // The text of a string literal is a Utf8 entry like any descriptor's, and is no reference
-        final Set<Utf8Entry> literals = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (final PoolEntry entry : model.constantPool()) {
-            if (entry instanceof final StringEntry literal) {
-                literals.add(literal.utf8());
-            }
-        }
-        final Set<String> outside = new TreeSet<>();
-        for (final PoolEntry entry : model.constantPool()) {
-            if (entry instanceof final ClassEntry named) {
-                final String name = named.asInternalName();
-                if (name.startsWith("[")) {
-                    addNamed(name, modulePackage, outside);
-                } else if (name.startsWith("stroom/") && !allowed(name, modulePackage)) {
-                    outside.add(name);
-                }
-            } else if (entry instanceof final Utf8Entry text && !literals.contains(text)) {
-                addNamed(text.stringValue(), modulePackage, outside);
-            }
-        }
-        return outside;
-    }
-
-    /// Add what a descriptor or a signature names of Stroom that is not allowed.
-    private static void addNamed(final String descriptor, final String modulePackage, final Set<String> outside) {
-        final Matcher named = NAMED.matcher(descriptor);
-        while (named.find()) {
-            if (!allowed(named.group(1), modulePackage)) {
-                outside.add(named.group(1));
-            }
-        }
+        return ClassReferences.of(model).stream()
+                .filter(name -> !allowed(name, modulePackage))
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     private static boolean allowed(final String name, final String modulePackage) {

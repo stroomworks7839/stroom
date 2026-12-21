@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 
 import java.util.ArrayList;
 import java.util.Collection;

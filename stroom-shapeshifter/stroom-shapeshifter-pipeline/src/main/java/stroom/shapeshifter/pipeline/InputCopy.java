@@ -17,9 +17,9 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.RootPlan;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.StreamSource;
 
 import java.io.IOException;

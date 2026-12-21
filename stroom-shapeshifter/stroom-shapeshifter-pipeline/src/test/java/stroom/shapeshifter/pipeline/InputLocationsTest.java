@@ -17,8 +17,8 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.errorhandler.LoggingErrorReceiver;
-import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
+import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;

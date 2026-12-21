@@ -17,8 +17,11 @@
 package stroom.shapeshifter.engine;
 
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;

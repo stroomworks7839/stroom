@@ -935,7 +935,7 @@ Design 58 (the code checked against this index, 2026-12-20) corrected the entrie
 | 55/Q7 | Wire: one spelling rule for keys, once, before release, by scripted migration with a full gate | holds — which spelling is still to be put to the owner | not built | n/a |  |
 | 55/Q8 | Model: a distinct reader-call instruction, and OutputNode renamed Instruction, in one change with Q6 and Q7 | holds | not built | n/a |  |
 | 55/Q9 | A second analysis, of the editor and the wire DTOs, as its own note after Q6 to Q8 | holds | not built (the note is not written) | n/a |  |
-| 55/Q10 | New package names report and pattern, and the new class names as listed (RecordOffer, not RecordLevel) | holds | not built | n/a |  |
+| 55/Q10 | New package names report and pattern, and the new class names as listed (RecordOffer, not RecordLevel) | holds | report and pattern built 2026-12-21 (S4, 55 §6.3); the class names wait for S5, S11, S12, S7 | engine TestEngineLayers | `refuseNamesOf` kept on `FormatRegistry` with a predicate, not moved to its two callers (55 §6.3) |
 | 55/Q11 | Level: S11(d), moving Matching, is attempted last and alone, kept only if all three stages pass | holds | not built | n/a |  |
 | 55/Q12 | ReferenceCheck's judges are not split now; revisit if the class grows | holds | n/a (nothing to build) | n/a |  |
 | 55/Q13 | Benchmark slots: none is scheduled by the design; each step says it is ready and waits | holds — the standing rule | n/a | n/a |  |

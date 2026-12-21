@@ -14,13 +14,11 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine.compile;
+package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template.RegexFlags;
-import stroom.shapeshifter.engine.PatternExplode;
-import stroom.shapeshifter.engine.PatternPrint;
 
 import org.junit.jupiter.api.Test;
 

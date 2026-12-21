@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.value;
 
-import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.text.Encoding;
 
 import java.nio.charset.StandardCharsets;

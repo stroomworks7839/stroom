@@ -17,13 +17,13 @@
 package stroom.shapeshifter.xmlbench;
 
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.SaxEventSink;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.format.xml.XmlFormat;
 
 import org.junit.jupiter.api.DynamicTest;

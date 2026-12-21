@@ -43,7 +43,7 @@ public class StroomFormats {
     @Inject
     public StroomFormats(final Set<RecordFormat> formats, final StroomFunctionLibrary functions) {
         this.registry = FormatRegistry.of(formats);
-        registry.refuseNamesOf(functions.registry());
+        registry.refuseNamesOf(name -> functions.registry().lookup(name) != null);
     }
 
     /// The formats, built once and not changed after.

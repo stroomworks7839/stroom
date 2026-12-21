@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 
 import org.junit.jupiter.api.Test;

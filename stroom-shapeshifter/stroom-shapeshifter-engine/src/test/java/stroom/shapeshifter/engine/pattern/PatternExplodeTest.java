@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine.compile;
+package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.MatchExpression;
@@ -25,12 +25,9 @@ import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.RegexFlags;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
-import stroom.shapeshifter.engine.PatternExplode;
-import stroom.shapeshifter.engine.PatternPrint;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.fixture.FixtureLedger;
 import stroom.shapeshifter.engine.fixture.FixtureLedger.Fixture;
-import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.regex.BytePattern;

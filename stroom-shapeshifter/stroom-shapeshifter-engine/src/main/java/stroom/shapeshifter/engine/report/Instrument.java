@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine;
+package stroom.shapeshifter.engine.report;
 
+import stroom.shapeshifter.engine.function.FunctionContext;
+import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 
@@ -64,13 +66,9 @@ public interface Instrument {
         return true;
     }
 
-    /// The offset reported when content did not come from the input.
-    ///
-    /// Content handed to a template by a variable has no position in the original bytes. Any
-    /// number would be a lie, so this is a number that cannot be one. Half of
-    /// `Long.MAX_VALUE` rather than the maximum, so that offset arithmetic on top of it
-    /// cannot overflow before a `>= UNLOCATABLE` guard catches it.
-    long UNLOCATABLE = Long.MAX_VALUE / 2;
+    /// The offset reported when content did not come from the input: the functions' own
+    /// [FunctionContext#UNLOCATABLE], which a function is told as an instrument is.
+    long UNLOCATABLE = FunctionContext.UNLOCATABLE;
 
     /// The document itself: the frame every match at depth zero descends from.
     long ROOT_FRAME = 0;

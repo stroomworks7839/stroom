@@ -152,7 +152,7 @@ attempts carry their place (G1 to G3 answered). "D35's decoration rule" reads as
 (ruled 2026-12-20): an instrument is a run parameter, and the compiled graph is the same watched
 or not.*
 
-`engine/Instrument.java` is the trace source, already tested by a Recorder implementation
+`engine/report/Instrument.java` is the trace source, already tested by a Recorder implementation
 ("keeps everything it is told, which is what an editor would do"):
 
 | Callback | Gives the editor |

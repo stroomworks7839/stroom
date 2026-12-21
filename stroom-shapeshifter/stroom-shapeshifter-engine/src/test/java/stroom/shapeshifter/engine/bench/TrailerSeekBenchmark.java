@@ -16,15 +16,15 @@
 
 package stroom.shapeshifter.engine.bench;
 
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.Message;
-import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.TrailerFile;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.output.OutputSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;

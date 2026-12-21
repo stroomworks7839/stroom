@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 
 import java.nio.charset.StandardCharsets;
@@ -203,7 +203,7 @@ final class TraceChars {
     List<ShapeshifterTrace.OutputSpan> outputs() {
         final List<ShapeshifterTrace.OutputSpan> out = new ArrayList<>(recorder.outputs().size());
         for (final TraceRecorder.OutputSpan o : recorder.outputs()) {
-            if (o.unit() == stroom.shapeshifter.engine.OutputSink.Unit.BYTES) {
+            if (o.unit() == stroom.shapeshifter.engine.output.OutputSink.Unit.BYTES) {
                 final int from = at(outputChars, o.offset());
                 out.add(new ShapeshifterTrace.OutputSpan(o.frameId(), from,
                         at(outputChars, o.offset() + o.length()) - from, o.unit().name()));
@@ -217,7 +217,7 @@ final class TraceChars {
     List<ShapeshifterTrace.Instruction> instructions() {
         final List<ShapeshifterTrace.Instruction> out = new ArrayList<>(recorder.instructions().size());
         for (final TraceRecorder.Instruction i : recorder.instructions()) {
-            if (i.unit() == stroom.shapeshifter.engine.OutputSink.Unit.BYTES) {
+            if (i.unit() == stroom.shapeshifter.engine.output.OutputSink.Unit.BYTES) {
                 final int from = at(outputChars, i.offset());
                 out.add(new ShapeshifterTrace.Instruction(i.frameId(), i.index(), from,
                         at(outputChars, i.offset() + i.length()) - from, i.unit().name()));

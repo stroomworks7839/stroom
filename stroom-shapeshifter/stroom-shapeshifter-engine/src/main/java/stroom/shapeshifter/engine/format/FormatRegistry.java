@@ -16,13 +16,12 @@
 
 package stroom.shapeshifter.engine.format;
 
-import stroom.shapeshifter.engine.function.FunctionRegistry;
-
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /// The formats a compile may read, by name (design 42 §4, design 50 §5): a compile-time input, as
 /// [stroom.shapeshifter.engine.function.FunctionRegistry] is, built once by whoever owns the run
@@ -74,12 +73,13 @@ public final class FormatRegistry {
     /// for two would make a configuration mean different things where different plug-ins are
     /// installed.
     ///
-    /// @param functions the functions registered beside these formats
+    /// @param isFunction whether a name is a function's, of the functions registered beside these
+    ///                   formats
     /// @throws IllegalArgumentException naming every name both have
-    public void refuseNamesOf(final FunctionRegistry functions) {
+    public void refuseNamesOf(final Predicate<String> isFunction) {
         final Set<String> both = new TreeSet<>();
         for (final String name : formats.keySet()) {
-            if (functions.lookup(name) != null) {
+            if (isFunction.test(name)) {
                 both.add(name);
             }
         }

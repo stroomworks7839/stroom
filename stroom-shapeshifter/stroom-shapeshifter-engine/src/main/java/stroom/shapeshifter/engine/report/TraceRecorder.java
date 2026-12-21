@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine;
+package stroom.shapeshifter.engine.report;
 
+import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.ArrayList;

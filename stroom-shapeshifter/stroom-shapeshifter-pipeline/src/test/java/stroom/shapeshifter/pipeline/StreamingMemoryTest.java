@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;

@@ -18,7 +18,6 @@ package stroom.shapeshifter.engine.value;
 
 
 import stroom.shapeshifter.config.Codec;
-import stroom.shapeshifter.engine.match.Codecs;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;

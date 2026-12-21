@@ -16,8 +16,6 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
@@ -26,6 +24,8 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.junit.jupiter.api.Test;
 

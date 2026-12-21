@@ -16,9 +16,9 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.Message;
-import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.output.OutputSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.xml.sax.Locator;
 

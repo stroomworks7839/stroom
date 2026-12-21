@@ -14,9 +14,9 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine;
+package stroom.shapeshifter.engine.pattern;
 
-import stroom.shapeshifter.engine.PatternInfo.Group;
+import stroom.shapeshifter.engine.pattern.PatternInfo.Group;
 
 import org.junit.jupiter.api.Test;
 

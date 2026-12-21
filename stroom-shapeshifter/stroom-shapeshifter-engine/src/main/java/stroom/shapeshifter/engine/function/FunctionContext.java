@@ -25,13 +25,21 @@ import java.util.Map;
 /// owns the engine configured — none in a bare run, the pipeline's holders in Stroom.
 public interface FunctionContext {
 
+    /// The offset reported when content did not come from the input.
+    ///
+    /// Content handed to a template by a variable has no position in the original bytes. Any
+    /// number would be a lie, so this is a number that cannot be one. Half of
+    /// `Long.MAX_VALUE` rather than the maximum, so that offset arithmetic on top of it
+    /// cannot overflow before a `>= UNLOCATABLE` guard catches it.
+    long UNLOCATABLE = Long.MAX_VALUE / 2;
+
     /// A WARNING in the run's messages, prefixed with the function's name.
     void warn(String message);
 
     /// An ERROR in the run's messages, prefixed with the function's name.
     void error(String message);
 
-    /// Where the innermost running match began in the input, or `Instrument.UNLOCATABLE`.
+    /// Where the innermost running match began in the input, or [#UNLOCATABLE].
     long inputOffset();
 
     /// How many bytes the innermost running match covers, or -1 when nothing is running.

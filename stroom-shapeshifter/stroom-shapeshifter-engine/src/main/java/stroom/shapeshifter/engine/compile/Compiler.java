@@ -25,7 +25,6 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledCapture;
@@ -36,6 +35,8 @@ import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.VarName;
+import stroom.shapeshifter.engine.pattern.PatternCompiler;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -152,7 +153,7 @@ public final class Compiler {
         // A call names a function or a format, which no name may be both (design 51 M20); said as
         // a compile's refusals are, where the editor shows them
         try {
-            formats.refuseNamesOf(registry);
+            formats.refuseNamesOf(name -> registry.lookup(name) != null);
         } catch (final IllegalArgumentException e) {
             throw new ConfigException(e.getMessage());
         }

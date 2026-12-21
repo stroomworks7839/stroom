@@ -17,12 +17,12 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Project;
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.output.OutputSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 

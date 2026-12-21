@@ -18,13 +18,13 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterTrace;

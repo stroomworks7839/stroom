@@ -17,7 +17,7 @@
 
 package stroom.shapeshifter.engine.value;
 
-import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.engine.text.Encoding;
 
 import org.junit.jupiter.api.Test;

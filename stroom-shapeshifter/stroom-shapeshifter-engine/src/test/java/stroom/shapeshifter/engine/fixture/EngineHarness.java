@@ -16,10 +16,8 @@
 
 package stroom.shapeshifter.engine.fixture;
 
-import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
@@ -27,6 +25,8 @@ import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
 import stroom.shapeshifter.format.xml.XmlFormat;
@@ -73,7 +73,7 @@ public final class EngineHarness {
     /// pipeline: fixed-size chunks, matches never spanning a chunk boundary (D33).
     public static Outcome runProject(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(
+        final List<stroom.shapeshifter.engine.report.Message> messages = Shapeshifter.run(
                 compile(projectJson),
                 new ByteArrayInputStream(input),
                 new XmlByteSink(output));
@@ -88,7 +88,7 @@ public final class EngineHarness {
     /// @return the output and the messages
     public static Outcome runProjectSought(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(compile(projectJson),
+        final List<stroom.shapeshifter.engine.report.Message> messages = Shapeshifter.run(compile(projectJson),
                 StreamSource.memory(input, 0, input.length), new XmlByteSink(output), Instrument.NONE,
                 RunMode.NORMAL, Services.NONE);
         return outcome(output, messages);
@@ -99,7 +99,7 @@ public final class EngineHarness {
     /// whole input is addressable.
     public static Outcome runProjectWholeBuffer(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.runWhole(
+        final List<stroom.shapeshifter.engine.report.Message> messages = Shapeshifter.runWhole(
                 compile(projectJson), input, new XmlByteSink(output));
         return outcome(output, messages);
     }
@@ -112,7 +112,7 @@ public final class EngineHarness {
     /// @return the output and the messages
     public static Outcome runProjectWatched(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.runWhole(
+        final List<stroom.shapeshifter.engine.report.Message> messages = Shapeshifter.runWhole(
                 compile(projectJson), input, new XmlByteSink(output), new TraceRecorder());
         return outcome(output, messages);
     }
@@ -120,7 +120,7 @@ public final class EngineHarness {
     /// Import a DS3 XML configuration and run it over streamed input.
     public static Outcome runDs3(final String ds3Xml, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(
+        final List<stroom.shapeshifter.engine.report.Message> messages = Shapeshifter.run(
                 Shapeshifter.compile(Ds3Migration.importXml(ds3Xml)),
                 new ByteArrayInputStream(input),
                 new XmlByteSink(output));
@@ -139,7 +139,7 @@ public final class EngineHarness {
     }
 
     private static Outcome outcome(final ByteArrayOutputStream output,
-                                   final List<stroom.shapeshifter.engine.Message> messages) {
+                                   final List<stroom.shapeshifter.engine.report.Message> messages) {
         return new Outcome(
                 output.toByteArray(),
                 messages.stream()

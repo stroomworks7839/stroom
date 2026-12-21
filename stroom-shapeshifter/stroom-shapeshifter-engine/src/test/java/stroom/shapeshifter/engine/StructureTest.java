@@ -21,6 +21,7 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.fixture.EngineHarness;
 import stroom.shapeshifter.engine.fixture.EngineHarness.Outcome;
 import stroom.shapeshifter.engine.output.SaxEventSink;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.junit.jupiter.api.Test;
 import org.xml.sax.helpers.DefaultHandler;

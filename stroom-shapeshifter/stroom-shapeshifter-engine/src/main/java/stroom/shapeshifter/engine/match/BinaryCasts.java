@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine.exec;
+package stroom.shapeshifter.engine.match;
 
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -26,18 +26,23 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// bytes are read where they lie — a slice's range over its array — and nothing is copied. A
 /// run of the wrong width for a fixed-width cast, or a varint that never terminates, is absent
 /// rather than a wrong number when a pattern bound it, and fails the match when a read did.
-final class BinaryCasts {
+public final class BinaryCasts {
 
     /// What a part of a match sequence returns in place of a cursor when the content ends before
     /// it does: a miss that more bytes might have mended, so one the level's end decided.
-    static final int TRUNCATED = -2;
+    public static final int TRUNCATED = -2;
 
     private BinaryCasts() {
     }
 
+    /// A labelled group's value under its cast, read from the bytes the match bound.
+    ///
+    /// @param cast     the cast the group's label carries
     /// @param value    the group's bytes, as the match bound them
     /// @param position the group's offset from the match's start, for [BinaryCast#POSITION]
-    static TypedValue apply(final BinaryCast cast, final TypedValue value, final int position) {
+    /// @return the value, or null where the group holds no bytes, they are not the cast's width,
+    ///         or a varint does not end within them
+    public static TypedValue apply(final BinaryCast cast, final TypedValue value, final int position) {
         if (cast == BinaryCast.POSITION) {
             return new TypedValue.Integer(position);
         }
@@ -65,8 +70,17 @@ final class BinaryCasts {
     /// into `into[group]`. Returns the cursor after it; [#TRUNCATED] when the content ends
     /// before the value does, a truncated record, which fails the match as a short take does;
     /// or −1 for a varint that runs past ten bytes, which no more bytes would mend.
-    static int read(final BinaryCast cast, final byte[] a, final int cursor, final int from, final int to,
-                    final TypedValue[] into, final int group) {
+    ///
+    /// @param cast   the cast to read
+    /// @param a      the array the content lies in
+    /// @param cursor where the read starts
+    /// @param from   where the match starts, for [BinaryCast#POSITION]
+    /// @param to     where the content ends, exclusive
+    /// @param into   the groups' values
+    /// @param group  the group the value is made into
+    /// @return the cursor after the read, [#TRUNCATED], or −1
+    public static int read(final BinaryCast cast, final byte[] a, final int cursor, final int from, final int to,
+                           final TypedValue[] into, final int group) {
         final int width;
         if (cast == BinaryCast.POSITION) {
             into[group] = new TypedValue.Integer(cursor - from);

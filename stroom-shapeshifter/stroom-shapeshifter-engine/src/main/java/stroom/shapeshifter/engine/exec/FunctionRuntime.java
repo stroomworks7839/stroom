@@ -17,8 +17,6 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.function.Arguments;
 import stroom.shapeshifter.engine.function.FunctionCall;
 import stroom.shapeshifter.engine.function.FunctionContext;
@@ -27,6 +25,8 @@ import stroom.shapeshifter.engine.function.FunctionFailure;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.EventsRefused;
 import stroom.shapeshifter.engine.value.TypedValue;
 

@@ -25,9 +25,11 @@
  * ({@code stroom-shapeshifter-pipeline}) sits above this in turn, keeping Stroom's own types
  * out of both library modules.
  *
- * <p>The packages, and the direction between them (design 27 §2.5, D45). This root package is
- * the face: the {@code Shapeshifter} facade, {@code Message} and {@code Severity},
- * {@code Instrument}, the {@code OutputSink} contract, {@code PatternInfo}. {@code config} is
+ * <p>The packages, and the direction between them (design 27 §2.5, D45; design 55 §5.1). This
+ * root package is the face, {@code Shapeshifter} and {@code ProjectReader}, and nothing in the
+ * engine uses it. {@code report} is what a run says and who watches it: {@code Message},
+ * {@code Instrument}, {@code TraceRecorder}. {@code pattern} is a pattern tree's compile, print
+ * and introspection. {@code config} is
  * the model a user edits, and {@code config.json} its wire form; {@code ds3} migrates DS3's.
  * {@code graph} is the executable graph — the vocabulary a configuration compiles <i>to</i> —
  * and {@code compile} is the passes that build it, which is a split drawn on 2026-09-10 after
@@ -38,5 +40,6 @@
  * compiler that built it; {@code output}
  * is the sinks a run writes to; {@code text} is the encodings; {@code function} is the
  * extension-function contract. A value knows nothing of a match, a match nothing of a run.
+ * {@code TestEngineLayers} holds the order: every reference between packages points down.
  */
 package stroom.shapeshifter.engine;

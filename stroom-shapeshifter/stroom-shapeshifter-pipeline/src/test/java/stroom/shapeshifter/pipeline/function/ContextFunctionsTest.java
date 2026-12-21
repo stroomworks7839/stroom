@@ -346,13 +346,13 @@ class ContextFunctionsTest {
                  ]}
                 """;
         final java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-        final List<stroom.shapeshifter.engine.Message> messages = stroom.shapeshifter.engine.Shapeshifter.run(
+        final List<stroom.shapeshifter.engine.report.Message> messages = stroom.shapeshifter.engine.Shapeshifter.run(
                 stroom.shapeshifter.engine.Shapeshifter.compile(
                         stroom.shapeshifter.engine.ProjectReader.read(json),
                         stroom.shapeshifter.engine.function.FunctionRegistry.of(new LogFunction())),
                 new java.io.ByteArrayInputStream("a\nb\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 new XmlByteSink(output),
-                stroom.shapeshifter.engine.Instrument.NONE,
+                stroom.shapeshifter.engine.report.Instrument.NONE,
                 stroom.shapeshifter.engine.function.RunMode.NORMAL,
                 stroom.shapeshifter.engine.function.Services.NONE);
         assertThat(output.toString(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("a|b|");

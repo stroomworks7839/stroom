@@ -48,9 +48,9 @@ import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.Replacer;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.graph.WholeNode;
-import stroom.shapeshifter.engine.match.Codecs;
-import stroom.shapeshifter.engine.match.PatternKey;
+import stroom.shapeshifter.engine.pattern.PatternKey;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.engine.value.Codecs;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -78,6 +78,10 @@ import java.util.function.Function;
 /// gates decide, and the functions a call resolves in. One instance per compile; the vocabulary
 /// it produces is [CompiledOp]'s, kept there beside the run that reads it (design 27 §2.3).
 final class BodyCompiler {
+
+    // What a format is called with and returns, to an author a function (design 51 M20): one
+    // argument, bytes, and its events
+    private static final Signature FORMAT_SIGNATURE = Signature.of(Kind.EVENTS, Kind.BYTES);
 
     private final Map<PatternKey, BytePattern> patterns;
     private final Project project;
@@ -1052,7 +1056,7 @@ final class BodyCompiler {
     /// the apply-templates that dispatches them selects; the reader is made there, for the
     /// dispatch's mode, at the route its templates pick, which the format checks then.
     private CompiledOp.CallReader readerCall(final OutputNode.Call value, final RecordFormat format) {
-        arity("Format", value, RecordFormat.SIGNATURE);
+        arity("Format", value, FORMAT_SIGNATURE);
         if (value.name() == null) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + " and writes what it"
                                       + " returns: a reader's events are bound to a name, which an"

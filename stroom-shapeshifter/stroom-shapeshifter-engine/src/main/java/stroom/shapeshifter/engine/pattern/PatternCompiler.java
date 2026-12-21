@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine.compile;
+package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template.RegexFlags;
-import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.regex.BytePattern;
@@ -46,10 +45,14 @@ import java.util.Set;
 /// terminator, so the library gains nothing for it. And the binary casts never reach the
 /// library at all: a labelled node's [BinaryCast] is kept by group number and applied when
 /// the match binds its groups (design 38 §3).
-final class PatternCompiler {
+public final class PatternCompiler {
 
     /// What a tree compiled to: the pattern, its labels by group, and each labelled group's cast.
-    record Compiled(BytePattern pattern, Map<String, Integer> labels, BinaryCast[] casts) {
+    ///
+    /// @param pattern the compiled pattern
+    /// @param labels  each label's group number
+    /// @param casts   each group's cast, by group number; null where it has none
+    public record Compiled(BytePattern pattern, Map<String, Integer> labels, BinaryCast[] casts) {
 
     }
 
@@ -63,7 +66,10 @@ final class PatternCompiler {
     /// A project pattern may not take a standard-library name (design 44 §3, Q3): a `ref`
     /// would then mean two things, and the standard entries would stop being what their
     /// documentation says. Checked once per project, used or not.
-    static void refuseShadowing(final Map<String, PatternNode> patterns) {
+    ///
+    /// @param patterns the project's own library
+    /// @throws ConfigException where one takes a standard name
+    public static void refuseShadowing(final Map<String, PatternNode> patterns) {
         for (final String name : patterns.keySet()) {
             if (STANDARD.get(name) != null) {
                 throw new ConfigException("Pattern '" + name + "' in the project's library has the standard "
@@ -72,12 +78,18 @@ final class PatternCompiler {
         }
     }
 
-    /// @param patterns the project's own library (design 44 §3): what a `ref` in the tree
-    ///                 names before the standard library is tried
-    static Compiled compile(final PatternNode root,
-                            final Encoding encoding,
-                            final String templateName,
-                            final Map<String, PatternNode> patterns) {
+    /// A pattern tree compiled for the encoding it reads.
+    ///
+    /// @param root         the tree
+    /// @param encoding     what the template's content is in
+    /// @param templateName the template, for messages
+    /// @param patterns     the project's own library (design 44 §3): what a `ref` in the tree
+    ///                     names before the standard library is tried
+    /// @return the pattern, its labels and casts
+    public static Compiled compile(final PatternNode root,
+                                   final Encoding encoding,
+                                   final String templateName,
+                                   final Map<String, PatternNode> patterns) {
         final PatternCompiler compiler = new PatternCompiler();
         final MatcherLibrary library = compiler.library(root, patterns);
         final Matcher matcher = compiler.lower(root);

@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.format;
 
-import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 

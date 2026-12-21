@@ -16,12 +16,12 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;

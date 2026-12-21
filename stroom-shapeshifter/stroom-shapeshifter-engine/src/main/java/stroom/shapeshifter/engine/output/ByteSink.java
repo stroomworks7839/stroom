@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.engine.output;
 
-import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.text.Encoding;
 
 import java.io.IOException;

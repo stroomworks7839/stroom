@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.engine.output;
 
-import stroom.shapeshifter.engine.OutputSink;
 
 import org.xml.sax.ContentHandler;
 

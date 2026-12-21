@@ -19,6 +19,7 @@ package stroom.shapeshifter.engine;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;

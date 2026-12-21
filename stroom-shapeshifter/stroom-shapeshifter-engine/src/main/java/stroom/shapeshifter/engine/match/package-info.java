@@ -20,13 +20,10 @@
  *
  * <p>{@code MatchResult} is what any match produced — the groups, how far the cursor moves,
  * where the match began. {@code Splitter} splits on a delimiter with quoting and escaping, the
- * CSV problem generalised. {@code Codecs} recode bytes for the body's {@code decode}
- * transform. {@code PatternKey} is what an interned pattern is looked up by, built here and by
- * the compiler.
+ * CSV problem generalised. {@code BinaryCasts} reads a labelled group's bytes as its cast says.
  *
- * <p><b>It depends on nothing above {@code value}</b>, which is what makes it a layer of
- * primitives rather than a stage of the pipeline. Everything above reaches in: the compiler for
- * keys and codecs, the run for results.
+ * <p><b>It depends on nothing above {@code value}</b> but the formats' seam, which is what makes
+ * it a layer of primitives rather than a stage of the pipeline. The run reaches in for results.
  *
  * <p>Until 2026-09-10 it held three more things — the compiled step vocabulary, the pass that
  * built it and the interpreter that ran it. Four layers in one package, which is why the step

@@ -17,7 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.report.Message;
 
 import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;

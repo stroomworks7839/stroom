@@ -8,8 +8,8 @@ as Saxon does.
 
 ```java
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.Message;
-import stroom.shapeshifter.engine.compile.CompiledProject;
+import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.output.XmlByteSink;

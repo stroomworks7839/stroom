@@ -19,8 +19,6 @@ package stroom.shapeshifter.engine.exec;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.Instrument;
-import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
@@ -30,6 +28,8 @@ import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.report.Instrument;
+import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.format.json.JsonFormat;
 import stroom.shapeshifter.format.xml.XmlFormat;
 

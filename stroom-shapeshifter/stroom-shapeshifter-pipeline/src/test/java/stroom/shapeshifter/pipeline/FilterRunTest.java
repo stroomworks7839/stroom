@@ -400,7 +400,7 @@ class FilterRunTest {
     void workerThatDiesUnblocksTheWriterAndSurfacesAtTheJoin() throws Exception {
         final ShapeshifterReader failing = new ShapeshifterReader(reader(USERS_AS_TEXT).compiled()) {
             @Override
-            List<stroom.shapeshifter.engine.Message> runInto(
+            List<stroom.shapeshifter.engine.report.Message> runInto(
                     final stroom.shapeshifter.engine.graph.CompiledProject compiled,
                     final java.io.InputStream input,
                     final LineIndex lines,

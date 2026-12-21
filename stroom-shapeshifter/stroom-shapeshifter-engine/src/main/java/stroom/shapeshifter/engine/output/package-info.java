@@ -15,7 +15,7 @@
  */
 
 /**
- * Output: the sinks a run writes to.
+ * Output: the sinks a run writes to, and {@code OutputSink}, the contract they keep.
  *
  * <p>{@code XmlByteSink} serialises the structure a run writes into bytes exactly as Saxon
  * would, and is the default sink; {@code SaxEventSink} forwards the same structure as SAX
@@ -25,8 +25,8 @@
  * structured sinks share is said once:
  * {@code Utf8.Carry} holds the bytes a write left mid-character for the next,
  * {@code SaxEvents} makes and counts the two event sinks' calls, {@code QNames} splits a
- * qualified name. This package depends on the root package's sink contract and on the JDK, and
- * nothing inside the engine depends on it but the body's variable buffer (design 27 §2.5,
+ * qualified name. This package depends on the encodings and the JDK alone; everything that writes
+ * depends on its contract, and on its sinks only the body's variable buffer (design 27 §2.5,
  * ruling 8, E41).
  */
 package stroom.shapeshifter.engine.output;

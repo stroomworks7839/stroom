@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.output;
 
-import stroom.shapeshifter.engine.OutputSink.StructureException;
+import stroom.shapeshifter.engine.output.OutputSink.StructureException;
 
 import org.xml.sax.SAXException;
 
