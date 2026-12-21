@@ -21,12 +21,12 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.AvroContainers;
 import stroom.shapeshifter.engine.fixture.FixtureLedger;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.OutputSink;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.format.json.JsonFormat;
 import stroom.shapeshifter.format.xml.XmlFormat;
 

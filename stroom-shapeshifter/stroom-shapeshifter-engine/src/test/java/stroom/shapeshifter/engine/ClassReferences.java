@@ -29,7 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /// What of Stroom a class uses, read from its class file with the JDK's own `java.lang.classfile`,
-/// for the tests that hold a boundary: [stroom.shapeshifter.engine.format.TestFormatSeam] and
+/// for the tests that hold a boundary: [stroom.shapeshifter.format.api.TestFormatSeam] and
 /// [TestEngineLayers].
 ///
 /// Every class a class uses, called, made, named in a signature or a type argument, is in its

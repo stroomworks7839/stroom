@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.pipeline.doc;
 
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.format.api.FormatRegistry;
+import stroom.shapeshifter.format.api.RecordFormat;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;

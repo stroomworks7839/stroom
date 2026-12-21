@@ -16,10 +16,10 @@
 
 package stroom.shapeshifter.engine.fixture.keyvalue;
 
-import stroom.shapeshifter.engine.format.RecordFields;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.RecordFields;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.TextInput;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;

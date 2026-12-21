@@ -18,10 +18,10 @@ package stroom.shapeshifter.pipeline.run;
 
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.pipeline.doc.StroomFormats;
 
 import java.util.Map;

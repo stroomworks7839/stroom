@@ -62,7 +62,7 @@ dependencies {
 // depends on, so that checking a format checks its seam; the engine's `test` leaves it to this.
 final def formatProjects = rootProject.allprojects.findAll { it.name.startsWith('stroom-shapeshifter-format-') }
 tasks.named('test', Test) {
-    exclude 'stroom/shapeshifter/engine/format/TestFormatSeam*'
+    exclude 'stroom/shapeshifter/format/api/TestFormatSeam*'
 }
 final def formatSeam = tasks.register('formatSeam', Test) {
     group = 'verification'
@@ -71,7 +71,7 @@ final def formatSeam = tasks.register('formatSeam', Test) {
     classpath = sourceSets.test.runtimeClasspath
     useJUnitPlatform()
     filter {
-        includeTestsMatching 'stroom.shapeshifter.engine.format.TestFormatSeam'
+        includeTestsMatching 'stroom.shapeshifter.format.api.TestFormatSeam'
     }
     // Each format's compiled classes, asked of its source set when the task runs, so that where a
     // format writes them is the format's own business

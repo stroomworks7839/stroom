@@ -18,14 +18,14 @@
 
 package stroom.shapeshifter.engine.fixture.seam;
 
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.RecordReader;
 
 import java.util.List;
 import java.util.Map;
 
-/// What TestFormatSeam reads as a format that is a [stroom.shapeshifter.engine.format.RecordFormat]
+/// What TestFormatSeam reads as a format that is a [stroom.shapeshifter.format.api.RecordFormat]
 /// through the base it extends, not by naming it.
 public final class IndirectFormat extends BaseFormat {
 

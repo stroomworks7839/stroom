@@ -18,7 +18,6 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.KeptRecord;
@@ -26,6 +25,7 @@ import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.graph.WholeNode;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import java.util.ArrayList;
 import java.util.EnumSet;

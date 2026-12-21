@@ -18,12 +18,12 @@ package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.RefExpression;
-import stroom.shapeshifter.engine.format.ElementMembers;
 import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.match.MatchResult;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.ElementMembers;
 
 import java.io.ByteArrayOutputStream;
 import java.io.UncheckedIOException;

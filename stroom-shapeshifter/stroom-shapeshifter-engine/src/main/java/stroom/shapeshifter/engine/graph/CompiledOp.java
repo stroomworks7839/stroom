@@ -22,11 +22,11 @@ import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.Dates;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.RecordFormat;
 import stroom.shapeshifter.regex.BytePattern;
 
 import java.util.List;

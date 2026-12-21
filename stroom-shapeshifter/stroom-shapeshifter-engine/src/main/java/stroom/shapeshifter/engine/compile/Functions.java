@@ -17,9 +17,9 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import java.util.LinkedHashMap;
 import java.util.List;

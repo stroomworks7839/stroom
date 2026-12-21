@@ -22,8 +22,6 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.graph.CompiledCapture;
 import stroom.shapeshifter.engine.graph.CompiledConditions;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
@@ -39,12 +37,13 @@ import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.ByteSource;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Verbatim;
 import stroom.shapeshifter.regex.Anchoring;
 import stroom.shapeshifter.regex.ByteMatcher;
 import stroom.shapeshifter.regex.MatchLimitException;
 
 import java.util.Arrays;
-import java.util.List;
 
 /// Dispatching one level — the templates of a mode — against one region of content, or the
 /// root level against the input window.

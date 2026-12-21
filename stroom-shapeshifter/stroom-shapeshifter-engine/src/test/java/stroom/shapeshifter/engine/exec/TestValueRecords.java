@@ -17,9 +17,9 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
 
 import org.junit.jupiter.api.Test;
 

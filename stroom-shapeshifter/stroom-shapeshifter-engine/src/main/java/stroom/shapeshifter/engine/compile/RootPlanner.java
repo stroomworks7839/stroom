@@ -26,13 +26,13 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.RootPlan;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.format.api.FormatRegistry;
+import stroom.shapeshifter.format.api.RecordFormat;
 
 import java.util.ArrayList;
 import java.util.Arrays;

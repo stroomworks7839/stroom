@@ -21,10 +21,10 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.EngineHarness;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.TraceRecorder;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +33,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /// Bytes as a configuration declares and reads them (design 50 step 0b, S3, S10, S11, design 51

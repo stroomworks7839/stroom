@@ -16,14 +16,15 @@
 
 package stroom.shapeshifter.format.json;
 
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.RecordFields;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
-import stroom.shapeshifter.engine.format.TextInput;
-import stroom.shapeshifter.engine.format.Verbatim;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Picks;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.RecordFields;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
+import stroom.shapeshifter.format.api.TextInput;
+import stroom.shapeshifter.format.api.Verbatim;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
@@ -102,7 +103,7 @@ final class JsonRecords implements Records {
     /// The attribute a member's element names it by.
     private static final String KEY = "key";
     /// An element's end, passed as it is: written, never changed.
-    private static final Verbatim END_TAG = endTag();
+    private static final Verbatim END_TAG = Verbatim.endTag();
 
     private final JsonFactory factory;
     private final Function<JsonFactory, JsonParser> source;
@@ -154,35 +155,28 @@ final class JsonRecords implements Records {
     ///                  past the place. Asked at its end, and where Jackson cannot read it, which a
     ///                  region cut short in a value is
     /// @param routes    the routes from each top-level value to its records, by pick
-    /// @param fields    by pick, the group of each field its templates name, and what is built of
-    ///                  each (design 51 M15)
-    /// @param images    by pick, whether each record's compact form is made, as its image
-    /// @param copies    by pick, whether each record is kept as it stood, to be copied
+    /// @param picks     by pick, the group of each field its templates name, and what is built of
+    ///                  each (design 51 M15); whether each record's compact form is made, as its
+    ///                  image; and whether each is kept as it stood, to be copied
     /// @param passing   whether what is passed over is said, to be copied through (design 52 §10.3)
     /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
                 final Function<JsonFactory, JsonParser> source,
                 final LongFunction<String> shortfall,
                 final Routes routes,
-                final RecordFields[] fields,
-                final boolean[] images,
-                final boolean[] copies,
+                final Picks picks,
                 final boolean passing,
                 final int limit) {
         this.factory = factory;
         this.source = source;
         this.shortfall = shortfall;
         this.routes = routes;
-        this.fields = fields;
-        this.images = images;
-        this.copies = copies;
+        this.fields = picks.fields();
+        this.images = picks.images();
+        this.copies = picks.copies();
         this.passing = passing;
         this.limit = limit;
-        boolean any = false;
-        for (final boolean made : images) {
-            any |= made;
-        }
-        this.compact = any ? new Image(limit) : null;
+        this.compact = picks.anyImage() ? new Image(limit) : null;
         this.states = new int[routes.depth()];
         this.elements = new int[routes.depth()];
     }
@@ -400,12 +394,6 @@ final class JsonRecords implements Records {
     private Verbatim scratch() {
         passedEvents.clear();
         return passedEvents;
-    }
-
-    private static Verbatim endTag() {
-        final Verbatim end = new Verbatim();
-        end.endElement();
-        return end;
     }
 
     // Passing, once the reading is done: the end of each element whose start was passed, innermost

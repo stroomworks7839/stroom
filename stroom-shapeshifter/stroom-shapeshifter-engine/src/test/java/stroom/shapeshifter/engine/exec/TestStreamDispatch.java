@@ -20,7 +20,6 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
@@ -34,6 +33,7 @@ import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import org.junit.jupiter.api.Test;
 

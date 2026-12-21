@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.format.json;
 
-import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.format.api.RecordFormat;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;

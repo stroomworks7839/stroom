@@ -16,10 +16,10 @@
 
 package stroom.shapeshifter.engine.graph;
 
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Routes;
 
 import java.util.List;
 

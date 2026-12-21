@@ -18,10 +18,10 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.WholeNode;
+import stroom.shapeshifter.format.api.Projection;
 
 import java.util.ArrayList;
 import java.util.HashMap;

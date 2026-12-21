@@ -18,8 +18,8 @@ package stroom.shapeshifter.pipeline.preview;
 
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.format.json.JsonFormat;
 import stroom.shapeshifter.shared.ShapeshifterNote;
 

@@ -21,12 +21,6 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.FormatOption;
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordFormat;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
@@ -36,6 +30,12 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.FormatOption;
+import stroom.shapeshifter.format.api.FormatRegistry;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.RecordFormat;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
 
 import org.junit.jupiter.api.Test;
 

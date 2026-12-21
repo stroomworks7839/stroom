@@ -17,14 +17,14 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import java.util.ArrayList;
 import java.util.List;

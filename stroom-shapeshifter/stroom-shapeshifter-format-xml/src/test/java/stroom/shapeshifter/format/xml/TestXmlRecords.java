@@ -18,15 +18,16 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Verbatim;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Verbatim;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
@@ -586,8 +587,8 @@ class TestXmlRecords {
 
     @Test
     void aDocumentNestedDeeperThanTheBoundIsUnreadable() {
-        final String deep = "<a>".repeat(XmlReader.MAX_DEPTH + 1) + "</a>".repeat(XmlReader.MAX_DEPTH + 1);
-        final String atTheBound = "<a>".repeat(XmlReader.MAX_DEPTH) + "</a>".repeat(XmlReader.MAX_DEPTH);
+        final String deep = "<a>".repeat(RecordReader.MAX_DEPTH + 1) + "</a>".repeat(RecordReader.MAX_DEPTH + 1);
+        final String atTheBound = "<a>".repeat(RecordReader.MAX_DEPTH) + "</a>".repeat(RecordReader.MAX_DEPTH);
 
         assertThat(readAll(deep, Route.ROOT, List.of("a"))).extracting(Read::answer)
                 .containsExactly(Records.UNREADABLE);

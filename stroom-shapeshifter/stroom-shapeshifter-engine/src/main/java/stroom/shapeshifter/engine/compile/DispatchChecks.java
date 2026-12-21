@@ -26,10 +26,10 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.format.api.Routes;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
 import java.util.ArrayList;

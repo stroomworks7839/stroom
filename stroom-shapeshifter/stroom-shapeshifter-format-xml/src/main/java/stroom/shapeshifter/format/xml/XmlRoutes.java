@@ -18,8 +18,8 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.ElementMembers;
-import stroom.shapeshifter.engine.format.Routes;
+import stroom.shapeshifter.format.api.ElementMembers;
+import stroom.shapeshifter.format.api.Routes;
 
 import java.util.ArrayList;
 import java.util.List;

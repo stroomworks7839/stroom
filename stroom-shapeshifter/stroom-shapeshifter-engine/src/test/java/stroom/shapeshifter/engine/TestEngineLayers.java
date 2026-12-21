@@ -46,6 +46,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TestEngineLayers {
 
     private static final String ENGINE = "stroom/shapeshifter/engine/";
+    // The seam the formats implement, which the engine's module holds outside the engine's
+    // packages, beside the format modules' own, and which is a tier of the engine's like any
+    private static final String SEAM = "stroom/shapeshifter/format/api/";
+    private static final String SEAM_PACKAGE = "format.api";
     // The root package, the engine's front: Shapeshifter and ProjectReader
     private static final String ROOT = "";
 
@@ -60,7 +64,7 @@ class TestEngineLayers {
             Map.entry("value", 2),
             // The functions' contract; the formats' seam; a pattern tree's compile and print
             Map.entry("function", 3),
-            Map.entry("format", 3),
+            Map.entry(SEAM_PACKAGE, 3),
             Map.entry("pattern", 3),
             // What a run says and is watched by, above the functions for their unlocatable offset;
             // what a match holds and how a group is cast
@@ -111,6 +115,26 @@ class TestEngineLayers {
                 .containsExactly(ENGINE + "exec/Run$Nested");
     }
 
+    /// The seam lies outside the engine's packages and is held as one of them: it may not use the
+    /// run, and the run may use it.
+    @Test
+    void theSeamIsATierThoughItLiesOutsideTheEnginesPackages() {
+        assertThat(upward(SEAM + "Records", Set.of(ENGINE + "exec/Run", ENGINE + "value/TypedValue")))
+                .containsExactly(ENGINE + "exec/Run");
+        assertThat(upward(ENGINE + "exec/Run", Set.of(SEAM + "Records"))).isEmpty();
+        assertThat(upward(ENGINE + "value/TypedValue", Set.of(SEAM + "Records"))).containsExactly(SEAM + "Records");
+    }
+
+    /// A class of the module outside the engine's packages and the seam, or below the seam, has no
+    /// tier, and so is caught by [#everyPackageOfTheEngineHasATier].
+    @Test
+    void aClassBesideOrBelowTheSeamHasNoTier() {
+        assertThat(TIERS).doesNotContainKeys(
+                packageOf("stroom/shapeshifter/format/Other"),
+                packageOf(SEAM + "inner/Other"));
+        assertThat(packageOf(SEAM + "Records")).isEqualTo(SEAM_PACKAGE);
+    }
+
     @Test
     void aPackageWithoutATierIsCaughtNotPassed() {
         assertThat(upward(ENGINE + "value/TypedValue", Set.of(ENGINE + "unplaced/Thing")))
@@ -123,7 +147,7 @@ class TestEngineLayers {
         final int tier = TIERS.getOrDefault(own, -1);
         final Set<String> upward = new TreeSet<>();
         for (final String name : named) {
-            if (name.startsWith(ENGINE) && !packageOf(name).equals(own)) {
+            if ((name.startsWith(ENGINE) || name.startsWith(SEAM)) && !packageOf(name).equals(own)) {
                 final Integer theirs = TIERS.get(packageOf(name));
                 if (theirs == null || theirs >= tier) {
                     upward.add(name);
@@ -133,14 +157,23 @@ class TestEngineLayers {
         return upward;
     }
 
-    // An engine class's package below the engine's own, ROOT for the engine's own
+    // An engine class's package below the engine's own, ROOT for the engine's own; the seam's for
+    // a class of the seam itself. A class of the module anywhere else, or in a package below the
+    // seam, is named by its whole package, which no tier has, so that it is caught
     private static String packageOf(final String type) {
+        if (type.startsWith(SEAM) && type.indexOf('/', SEAM.length()) < 0) {
+            return SEAM_PACKAGE;
+        }
+        if (!type.startsWith(ENGINE)) {
+            return type.substring(0, type.lastIndexOf('/')).replace('/', '.');
+        }
         final String within = type.substring(ENGINE.length());
         final int slash = within.lastIndexOf('/');
         return slash < 0 ? ROOT : within.substring(0, slash).replace('/', '.');
     }
 
-    // The engine's compiled main classes, where the build put them
+    // Every compiled main class of the engine's module, the seam's among them, where the build put
+    // them
     private static List<ClassModel> engineClasses() {
         final Path classes;
         try {
@@ -149,7 +182,7 @@ class TestEngineLayers {
             throw new IllegalStateException(e);
         }
         assertThat(classes).as("the engine's classes, as a directory").isDirectory();
-        try (final Stream<Path> files = Files.walk(classes.resolve(ENGINE))) {
+        try (final Stream<Path> files = Files.walk(classes)) {
             return files.filter(file -> file.toString().endsWith(".class"))
                     .sorted()
                     .map(TestEngineLayers::parse)

@@ -16,10 +16,10 @@
 
 package stroom.shapeshifter.format.parquet;
 
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
 
 import org.apache.parquet.column.page.PageReadStore;
 import org.apache.parquet.hadoop.ParquetFileReader;

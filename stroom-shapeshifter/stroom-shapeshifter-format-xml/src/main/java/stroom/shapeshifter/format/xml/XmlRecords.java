@@ -17,14 +17,15 @@
 
 package stroom.shapeshifter.format.xml;
 
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.RecordFields;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
-import stroom.shapeshifter.engine.format.TextInput;
-import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Picks;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.RecordFields;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
+import stroom.shapeshifter.format.api.TextInput;
+import stroom.shapeshifter.format.api.Verbatim;
 
 import com.ctc.wstx.exc.WstxEOFException;
 import com.ctc.wstx.exc.WstxException;
@@ -34,10 +35,7 @@ import org.codehaus.stax2.XMLStreamReader2;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.function.LongFunction;
-import java.util.regex.Pattern;
 import javax.xml.stream.Location;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -101,14 +99,8 @@ final class XmlRecords implements Records {
     // The member an element's text is, beside its children or attributes (X2)
     private static final String TEXT = XmlRoutes.TEXT;
     private static final TypedValue TEXT_KEY = TypedValue.of(TEXT);
-    /// The namespace bindings of an element, or a scope, that has none: shared, as most do.
-    private static final String[] NO_BINDINGS = new String[0];
     /// An element's end, passed as it is: written, never changed.
-    private static final Verbatim END_TAG = endTag();
-
-    // Woodstox's account of where a fault is, which the problem gives in bytes, not characters
-    private static final Pattern PLACE = Pattern.compile("\\s*at \\[row,col[^\\]]*\\]: \\[\\d+,\\d+\\]$");
-
+    private static final Verbatim END_TAG = Verbatim.endTag();
 
     private final XMLInputFactory factory;
     private final Utf8Reader characters;
@@ -117,13 +109,16 @@ final class XmlRecords implements Records {
     private final LongFunction<String> shortfall;
     private final boolean[] images;
     private final boolean[] copies;
+    /// Whether any pick copies.
+    private final boolean copying;
     /// By pick, whether a record's elements keep the order their children came in (design 52 G3).
     private final boolean[] orders;
     /// Whether what is passed over is said, as [Records#PASSED], to be copied through.
     private final boolean passing;
     private final int limit;
     private final Routes routes;
-    private final int[] picks;
+    /// By route walked, the pick it is.
+    private final int[] walked;
     private final RecordFields[] fields;
 
     /// Made at the first [#next], where what Woodstox throws making it is an answer, not a throw.
@@ -131,9 +126,6 @@ final class XmlRecords implements Records {
     /// The parser as [#reader] reads through it, keeping a record's events, where a pick copies; null
     /// where none does, the parser read directly.
     private RecordingReader recording;
-    /// By level entered, the bindings the element there declares, as `prefix, uri` pairs, which a
-    /// record copied within it is copied with (design 52 §10.2); kept only where a pick copies.
-    private final String[][] declared;
 
     /// The elements entered on the routes, outermost first: the state each one's children are
     /// matched in, and how many children of each name it goes on by have gone by, by its slot.
@@ -181,45 +173,43 @@ final class XmlRecords implements Records {
     ///                  asked with the most a place can be: its source short of its length, or
     ///                  bytes not text in its encoding; or null where it ended whole. Asked at its
     ///                  end, where Woodstox ran out, and for a fault in what the end cut short
-    /// @param images    by pick, whether a record read forward is given its own bytes as its image,
-    ///                  which the text then keeps as they are read where any is
-    /// @param copies    by pick, whether a record's events are kept as it is read, to be copied as it
-    ///                  stood (design 52 §10.2)
-    /// @param orders    by pick, whether a record's elements keep the order their children came in, for
-    ///                  `children` (design 52 G3)
+    /// @param picks     by pick: whether a record read forward is given its own bytes as its image,
+    ///                  which the text then keeps as they are read where any is, and none held is;
+    ///                  whether a record's events are kept as it is read, to be copied as it stood
+    ///                  (design 52 §10.2); whether a record's elements keep the order their children
+    ///                  came in, for `children` (design 52 G3); and the group of each field its
+    ///                  templates name, and what is built of each (design 51 M15)
     /// @param passing   whether what is passed over is said, to be copied through (design 52 §10.3)
     /// @param limit     the most bytes a record's image read forward may be
     /// @param routes    the routes from each document's root element to its records, as XML reads
     ///                  them
-    /// @param picks     the pick each route is
-    /// @param fields    by pick, the group of each field its templates name, and what is built of
-    ///                  each (design 51 M15)
+    /// @param walked    the pick each route is
     XmlRecords(final XMLInputFactory factory,
                final Utf8Reader characters,
                final byte[] data,
                final int from,
                final LongFunction<String> shortfall,
-               final boolean[] images,
-               final boolean[] copies,
-               final boolean[] orders,
+               final Picks picks,
                final boolean passing,
                final int limit,
                final Routes routes,
-               final int[] picks,
-               final RecordFields[] fields) {
+               final int[] walked) {
         this.factory = factory;
         this.characters = characters;
         this.data = data;
         this.from = from;
         this.shortfall = shortfall;
-        this.images = images;
-        this.copies = copies;
-        this.orders = orders;
+        // A region held gives its records slices of itself as their images, so no record's bytes
+        // are copied out for one
+        this.images = data == null ? picks.images() : new boolean[picks.size()];
+        this.copies = picks.copies();
+        this.copying = picks.anyCopy();
+        this.orders = picks.orders();
         this.passing = passing;
         this.limit = limit;
         this.routes = routes;
-        this.picks = picks;
-        this.fields = fields;
+        this.walked = walked;
+        this.fields = picks.fields();
         this.states = new int[routes.depth() + 1];
         this.seen = new int[routes.depth() + 1][routes.widest()];
         // Passing, an element's start tag and what follows its text are pending beside its records
@@ -227,7 +217,6 @@ final class XmlRecords implements Records {
         this.pendingPicks = new int[most];
         this.pendingValues = new TypedValue[most];
         this.pendingVerbatims = new Verbatim[most];
-        this.declared = new String[routes.depth() + 1][];
     }
 
     @Override
@@ -263,8 +252,7 @@ final class XmlRecords implements Records {
         } catch (final Verbatim.TooLarge | TextTooLarge e) {
             // A record kept from a stream read forward, past what it may hold, as its image is; or
             // an element's text, gathered from many, past what a text may be
-            problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start)
-                      + "): " + e.getMessage();
+            problem = XmlPlaces.cannotReadAt(characters, start, e.getMessage());
             end = start;
             finish();
             return UNREADABLE;
@@ -293,7 +281,7 @@ final class XmlRecords implements Records {
         if (characters.notUtf8() >= 0) {
             return notUtf8();
         }
-        if (!rooted && betweenDocuments(e)) {
+        if (!rooted && XmlPlaces.betweenDocuments(e, characters)) {
             // A region with no element, or nothing after the last document but what may lie
             // between documents: no record, as an empty JSON region has none
             finish();
@@ -366,16 +354,13 @@ final class XmlRecords implements Records {
         reader = (XMLStreamReader2) factory.createXMLStreamReader(characters);
         if (passing) {
             // What is passed over whole is kept as it is read, to be copied through
-            recording = new RecordingReader(reader, limit);
+            recording = new RecordingReader(reader, limit, routes.depth() + 1);
             reader = recording;
             return;
         }
-        for (final boolean copy : copies) {
-            if (copy) {
-                recording = new RecordingReader(reader, limit);
-                reader = recording;
-                return;
-            }
+        if (copying) {
+            recording = new RecordingReader(reader, limit, routes.depth() + 1);
+            reader = recording;
         }
     }
 
@@ -383,8 +368,7 @@ final class XmlRecords implements Records {
     private int notUtf8() {
         start = characters.notUtf8();
         end = start;
-        problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start)
-                  + "): its bytes are not UTF-8, which XML is read as here";
+        problem = XmlPlaces.cannotReadAt(characters, start, "its bytes are not UTF-8, which XML is read as here");
         finish();
         return UNREADABLE;
     }
@@ -397,14 +381,6 @@ final class XmlRecords implements Records {
         problem = textEnded();
         finish();
         return UNREADABLE;
-    }
-
-    // Whether Woodstox ran out where one document may end and another start: in a prolog or
-    // epilog, its words, and with nothing after the last markup but whitespace. An input cut
-    // short in a start tag, a declaration, a comment or an instruction ends otherwise.
-    private boolean betweenDocuments(final WstxEOFException e) {
-        final String said = String.valueOf(e.getMessage());
-        return (said.contains("EOF in prolog") || said.contains("EOF in epilog")) && characters.endsBetweenMarkup();
     }
 
     // Move to the next record and read it into the groups; false at the end of the region.
@@ -488,7 +464,7 @@ final class XmlRecords implements Records {
         }
         final int ends = routes.ends(state);
         if (ends != Routes.NONE) {
-            pick = picks[ends];
+            pick = walked[ends];
             record(groups);
             return true;
         }
@@ -525,7 +501,7 @@ final class XmlRecords implements Records {
             // Its attributes lie in its start tag, and its children are read as the walk goes on
             pendingEnd = endOf();
             if (recording != null) {
-                declared[entered] = declarations();
+                recording.declared(entered);
             }
             states[entered] = state;
             Arrays.fill(seen[entered], 0);
@@ -634,12 +610,6 @@ final class XmlRecords implements Records {
         return passed(startTag(Routes.NONE));
     }
 
-    private static Verbatim endTag() {
-        final Verbatim end = new Verbatim();
-        end.endElement();
-        return end;
-    }
-
     // Passing, once the reading is done: the end of each element whose start was passed, innermost
     // first, so that a reading ended unreadable leaves nothing open; then the end
     private int closed() {
@@ -656,7 +626,7 @@ final class XmlRecords implements Records {
 
     // The element the parser starts, kept whole as it is read, the parser left at its end
     private Verbatim whole() throws XMLStreamException {
-        recording.begin(inherited());
+        recording.begin(entered);
         recording.skipElement();
         return recording.take();
     }
@@ -680,7 +650,7 @@ final class XmlRecords implements Records {
     // none where it was not there
     private void pend(final int route, final TypedValue value, final Verbatim kept) {
         if (route != Routes.NONE && value != null) {
-            pendingPicks[pending] = picks[route];
+            pendingPicks[pending] = walked[route];
             pendingValues[pending] = value;
             pendingVerbatims[pending] = kept;
             pending++;
@@ -689,7 +659,7 @@ final class XmlRecords implements Records {
 
     // Whether the pick a route ends at copies its records
     private boolean copies(final int route) {
-        return route != Routes.NONE && copies[picks[route]];
+        return route != Routes.NONE && copies[walked[route]];
     }
 
     // A text record as it stood: its text
@@ -711,46 +681,6 @@ final class XmlRecords implements Records {
             kept.attribute(prefix + ":" + reader.getAttributeLocalName(index), reader.getAttributeValue(index));
         }
         return kept;
-    }
-
-    // The bindings the element the parser is at declares, as prefix, uri pairs
-    private String[] declarations() {
-        final int count = reader.getNamespaceCount();
-        if (count == 0) {
-            return NO_BINDINGS;
-        }
-        final String[] pairs = new String[count * 2];
-        for (int i = 0; i < count; i++) {
-            pairs[i * 2] = emptyIfNull(reader.getNamespacePrefix(i));
-            pairs[i * 2 + 1] = emptyIfNull(reader.getNamespaceURI(i));
-        }
-        return pairs;
-    }
-
-    // The bindings in scope from the levels entered, the innermost of a prefix's winning, as prefix,
-    // uri pairs
-    private String[] inherited() {
-        Map<String, String> scope = null;
-        for (int level = 0; level < entered; level++) {
-            final String[] pairs = declared[level];
-            for (int i = 0; i < pairs.length; i += 2) {
-                if (scope == null) {
-                    scope = new LinkedHashMap<>();
-                }
-                scope.put(pairs[i], pairs[i + 1]);
-            }
-        }
-        // Most documents declare nothing above their records, and a record each is many
-        if (scope == null) {
-            return NO_BINDINGS;
-        }
-        final String[] pairs = new String[scope.size() * 2];
-        int i = 0;
-        for (final Map.Entry<String, String> binding : scope.entrySet()) {
-            pairs[i++] = binding.getKey();
-            pairs[i++] = binding.getValue();
-        }
-        return pairs;
     }
 
     private static String emptyIfNull(final String text) {
@@ -781,7 +711,7 @@ final class XmlRecords implements Records {
         start = startOf();
         final boolean copy = copies[pick];
         if (copy) {
-            recording.begin(inherited());
+            recording.begin(entered);
         }
         ordering = orders[pick];
         final RecordFields read = fields[pick];
@@ -858,8 +788,8 @@ final class XmlRecords implements Records {
         }
         final byte[] bytes = characters.take(start, end);
         if (bytes == null) {
-            problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start)
-                      + "): the record's bytes are more than " + limit + ", the most a record's image holds";
+            problem = XmlPlaces.cannotReadAt(characters, start,
+                    "the record's bytes are more than " + limit + ", the most a record's image holds");
             return null;
         }
         return TypedValue.utf8(bytes);
@@ -1048,17 +978,14 @@ final class XmlRecords implements Records {
     }
 
     private void unreadable(final XMLStreamException e, final Location at) {
-        final String why = PLACE.matcher(String.valueOf(e.getMessage())).replaceFirst("");
-        final long placed = at == null || at.getCharacterOffset() < 0
-                ? NOWHERE
-                : characters.byteAt(at.getCharacterOffset());
+        final String why = XmlPlaces.why(e);
+        final long placed = XmlPlaces.byteOf(characters, at);
         if (placed == NOWHERE) {
             start = reader == null ? characters.begin() : characters.byteAt(lastPlace());
-            problem = "the XML cannot be read: " + why;
+            problem = XmlPlaces.cannotRead(why);
         } else {
             start = placed;
-            problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start)
-                      + "): " + why;
+            problem = XmlPlaces.cannotReadAt(characters, start, why);
         }
         end = start;
         finish();
@@ -1069,8 +996,7 @@ final class XmlRecords implements Records {
     private void cutShort(final WstxEOFException e) {
         start = characters.decoded();
         end = start;
-        problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start) + "): "
-                  + PLACE.matcher(String.valueOf(e.getMessage())).replaceFirst("");
+        problem = XmlPlaces.cannotReadAt(characters, start, XmlPlaces.why(e));
         finish();
     }
 

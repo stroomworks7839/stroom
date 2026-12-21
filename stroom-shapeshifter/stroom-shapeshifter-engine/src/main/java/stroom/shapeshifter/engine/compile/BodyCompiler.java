@@ -29,8 +29,6 @@ import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
@@ -46,6 +44,8 @@ import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
 import stroom.shapeshifter.engine.value.Transforms;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.FormatRegistry;
+import stroom.shapeshifter.format.api.RecordFormat;
 import stroom.shapeshifter.regex.BytePattern;
 
 import java.text.DecimalFormat;

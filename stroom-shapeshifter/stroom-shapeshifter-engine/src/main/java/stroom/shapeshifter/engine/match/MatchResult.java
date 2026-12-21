@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.engine.match;
 
-import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Verbatim;
 
 /// What a match produced.
 ///

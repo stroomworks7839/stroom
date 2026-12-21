@@ -17,10 +17,10 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.Records;
 
 import com.github.luben.zstd.Zstd;
 import io.airlift.compress.lz4.Lz4Compressor;

@@ -17,13 +17,14 @@
 package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.Projection;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
@@ -401,8 +402,8 @@ class TestJsonRecords {
 
     @Test
     void aDocumentNestedDeeperThanTheBoundIsUnreadable() {
-        final String deep = "[".repeat(JsonReader.MAX_DEPTH + 1) + "]".repeat(JsonReader.MAX_DEPTH + 1);
-        final String atTheBound = "[".repeat(JsonReader.MAX_DEPTH) + "]".repeat(JsonReader.MAX_DEPTH);
+        final String deep = "[".repeat(RecordReader.MAX_DEPTH + 1) + "]".repeat(RecordReader.MAX_DEPTH + 1);
+        final String atTheBound = "[".repeat(RecordReader.MAX_DEPTH) + "]".repeat(RecordReader.MAX_DEPTH);
 
         final List<Read> reads = readAll("{\"a\": " + deep + "}", Route.ROOT, List.of("a"), false);
         final List<Read> held = readAll("{\"a\": " + atTheBound.substring(1, atTheBound.length() - 1) + "}",

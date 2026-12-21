@@ -300,11 +300,12 @@ which is how a slice reaches a UTF-8 sink uncopied. Four sinks: `XmlByteSink` (t
 
 **Readers.** Structured input is not matched byte by byte. A body `call`s a format by name
 over some bytes; the result is `Events`, which an `apply-templates` dispatches to templates
-whose match is `path`. `engine.format` is the contract: a `RecordFormat` makes a
-`RecordReader` per dispatch at compile time, told by `Pick`s which routes and fields the
-templates read; the reader opens `Records` over a stream at run time and fills the level's
-groups a record at a time. `Routes` is the shared automaton for walking several routes in one
-pass. The JSON, XML and Parquet readers are separate modules that may touch only this package,
+whose match is `path`. `format.api`, the seam, which the engine's module holds, is the
+contract: a `RecordFormat` makes a `RecordReader` per dispatch at compile time, told by `Pick`s
+which routes and fields the templates read (`Picks` unpacks them once); the reader opens
+`Records` over a stream at run time and fills the level's groups a record at a time. `Routes` is
+the shared automaton for walking several routes in one pass, and `TextInput.records` the shared
+opening of a text format's stream. The JSON, XML and Parquet readers are separate modules that may touch only this package,
 `TypedValue`, `StreamSource`, `Encoding` and `Route`. The engine contains no reader, and no
 function: `engine.function` is the contract for functions a host registers.
 
@@ -351,7 +352,7 @@ stands apart.
 | C3 | `Codecs` is in `match` and is a value-level utility. (*closed by S4, §6.3*) | K3, K4. `match/package-info` says the package "depends on nothing above `value`". | structural |
 | C4 | `match` is not a component. (*closed by S4: `Codecs` and `PatternKey` moved out, `BinaryCasts` in, §6.3*) | `Codecs` and `PatternKey` have nothing to do with matching at run time and `exec` uses neither; the code that makes a match from a `CompiledMatch`, and `BinaryCasts`, live in `exec`. | local |
 | C5 | `pipeline` ⇄ `pipeline.function`. (*Closed by S7, §6.7*) | K6. | structural, small |
-| C6 | The format seam is wider than it says, and its name misleads. (*`function` and root edges closed by S4; the name is Q5, §6.3*) | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
+| C6 | The format seam is wider than it says, and its name misleads. (*`function` and root edges closed by S4; the name is Q5, §6.3; renamed `format.api` with S8, §6.8*) | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
 | C7 | Regex internals lean on each other by accident. (*closed by S6 and S9, §6.6*) | `NodeTree`, `PikeVm` and both backtrackers return `PlanRunner.NO_MATCH`; `NodeTree` borrows `Nfa.ANCHOR_*`; `Reverse` asks `NfaCompiler.byteSafe`. Public `BytePattern.analyse`/`ambiguities()` return `internal.Analysis.Violation`. K5. | local |
 | C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4, §6.3; `ProjectNotes` untrue and `FilterRun` standing, §6.7; the rest stands*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
 
@@ -379,7 +380,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 | C18 | Duplication inside `Body`. | "What does this apply select" twice; opening a stream and mapping failures to `StreamRefused` twice; held bytes opened as a stream twice; set `put` twice; the live-element count kept by hand at ten sites. `Body.Refusing` ≈ `StreamComparison.Whole`. | local |
 | C19 | About twenty hand-written recursive body walks in `compile`. (*closed by S5 for the stateless walks, §6.5*) | `instanceof OutputNode.Holder` recursion in `Reads` (7), `RootPlanner` (3), `BytesParams`, `BodyCompiler`, `ReaderNotes`, `MatchCompiler` (2 each), `TemplateUses`, `StructureCheck`. | local |
 | C20 | The two structured sinks duplicate their namespace bookkeeping. | `checkNotRebinding` and `declare` textually identical in `XmlByteSink` and `SaxEventSink`; `inScope`, `append`, `current` equal but for comments. | local |
-| C21 | The readers duplicate their shared half. | `JsonReader` and `XmlReader`: the same constructors, pick-unpacking loop, `open` body and `MAX_DEPTH`; `JsonRecords` and `XmlRecords`: the same `endTag`/`closed`. `XmlRecords` takes 13 positional arguments, five of them arrays indexed by pick. | local |
+| C21 | The readers duplicate their shared half. (*Closed by S8, §6.8, but for `closed()`*) | `JsonReader` and `XmlReader`: the same constructors, pick-unpacking loop, `open` body and `MAX_DEPTH`; `JsonRecords` and `XmlRecords`: the same `endTag`/`closed`. `XmlRecords` takes 13 positional arguments, five of them arrays indexed by pick. | local |
 | C22 | The pipeline launches a run three ways and lists its functions three times. (*Closed by S7, §6.7*) | `ShapeshifterReader.runInto` ≡ `PreviewRun.streamed` (copy, run, "not run: warnings then why"); the binary-format refusal written twice; parser and filter share about 75 near-identical lines; each function appears as an import, a `bindFunction` and a `new X()`, grouped by delivery phase ("Group B (phase 3)"). | local |
 
 ### 4.5 Large classes and flat packages
@@ -441,7 +442,7 @@ No new module and no new layer. Changes from §2 are marked **+** (arrives), **�
 | `output` | **+** `OutputSink` | `text` |
 | `value` | **+** `Codecs` | `text`, `output` |
 | `function` | **+** `UNLOCATABLE` on `FunctionContext` | `value` |
-| `format` (the seam; name is Q5) | **+** `Picks`, the shared open step and passing tail; **−** the `function` edge (`SIGNATURE`, `refuseNamesOf`) | `value`, `text`, `output` |
+| `format.api` (the seam, named by Q5; §6.8) | **+** `Picks`, the shared open step (`TextInput.records`), `MAX_DEPTH` and the end tag (`Verbatim.endTag`; the rest of the passing tail stays, §6.8); **−** the `function` edge (`SIGNATURE`, `refuseNamesOf`) | `value`, `text`, `output` |
 | `report` **new** | `Message`, `Instrument`, `TraceRecorder` | `value`, `output` (`TraceRecorder` uses `OutputSink`), `function` (*S4: `Instrument.UNLOCATABLE` is `FunctionContext`'s; a tier above it, §6.3*) |
 | `match` | `MatchResult`, `Splitter`, **+** `BinaryCasts`; **−** `Codecs`, `PatternKey` | `value`, `text`, `format` |
 | `pattern` **new** | `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` | `text` |
@@ -536,7 +537,7 @@ steps do not depend on it unless stated.
 | **S5** `compile`'s classes by job. **Done 2026-12-21** (§6.5) | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
 | **S6** Regex: name the route, one compile path. **Done 2026-12-21 but for the `Route`** (§6.6), which waits with the hot steps | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
 | **S7** The pipeline's packages and its one launcher. **Done 2026-12-21** (§6.7) | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
-| **S8** The readers' shared half | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
+| **S8** The readers' shared half. **Cold half done 2026-12-21** (§6.8); `XmlValues` and the passing counters wait with the hot steps | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
 | **S10** `Run` composes; run constants stop travelling | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces nine ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
 | **S11** Split `Level` | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves: none constructs `Level` or `Body`. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
@@ -907,6 +908,76 @@ the moved classes (`stroom-app`'s tests and `stroom-config`) were not compiled: 
 shared Gradle cache has Lucene 10.5.1 and 10.6.0 but not the 10.5.2 `stroom-index-lucene` asks
 for, so no build that reaches them resolves offline. Their changes are import lines alone, each
 naming a public class at its new address. The DS3 head-to-head row waits for the owner's word.
+
+### 6.8 S8's cold half, with Q5, built (2026-12-21)
+
+Ruled 2026-12-21: the cold half alone, with the seam renamed by Q5 to `stroom.shapeshifter.format.api`.
+
+**The seam's name.** The seam is `stroom.shapeshifter.format.api`, still in the engine's module,
+beside the format modules' `format.json`, `format.xml` and `format.parquet`. Its classes and
+tests moved whole; every import, the `formatSeam` task's filter and the author guide
+(`docs/writing-a-reader.md`) name it. `TestEngineLayers` holds it as the tier `format` was,
+though it lies outside the engine's packages: it walks the seam's classes with the engine's, and
+`theSeamIsATierThoughItLiesOutsideTheEnginesPackages` holds that the seam may not use the run and
+`value` may not use the seam. `TestFormatSeam` is unchanged but for the name.
+
+**What the readers share**, now in the seam:
+
+- **`Picks`**, the picks unpacked once, by pick: the routes, the fields (`RecordFields.of`),
+  and whether a record is given its image, copied, or keeps its children's order, with
+  `anyImage` and `anyCopy`. `JsonReader` and `XmlReader` make one, and `JsonRecords` and
+  `XmlRecords` take its arrays into their own final fields, so that what is read per record is
+  read as before, with no indirection added. `XmlRecords` takes 10 arguments, from 13. XML's own
+  part, the routes as XML reads them and the pick each walks, stays in `XmlReader`.
+- **`TextInput.records`**, the opening JSON and XML shared word for word: a stream over memory
+  whose text is UTF-8 read where it lies, any other read forward as `TextInput`, a stream past
+  its start answered unreadable.
+- **`RecordReader.MAX_DEPTH`**, the one bound, which Jackson's factory and Woodstox's take.
+- **`Verbatim.endTag()`**, the end tag both readings passed.
+
+**`XmlRecords` in three, cold half.** The namespace bookkeeping (the bindings declared by level,
+and those in scope for a record kept) is `RecordingReader`'s, which is the only thing that uses
+it: `declared(level)` and `begin(entered)`. What XML that cannot be read is said as and where it
+is placed is `XmlPlaces` (the wording, Woodstox's place taken off, a fault's byte, and whether
+it ran out between documents). `XmlRecords` is 1,033 lines, from 1,106.
+
+**Not done, and why.** The row's own constraint: `XmlValues.value` is the recursive hot builder,
+and without the benchmark its move is not made; `value`, `gather`, `repeated` and `holdsText`
+stay in `XmlRecords`. The passing tail is shared only as far as `Verbatim.endTag()`: `closed()`
+reads and writes `skipped` and `entered`, which the token loop moves on every element, and
+sharing it would put those counters behind a field of another object, a per-token cost the
+benchmark would have to clear. Parquet's reader does not use `Picks`: it reads projections,
+names and whether a record is group 0, none of which `Picks` holds, and it has no open step to
+share.
+
+**Reviewed.** An independent review found no behaviour change and no hot-path cost; it found
+this record's count and method list short (corrected below), a doc comment orphaned by the move,
+a misleading comment, the `picks` name clash, an end-tag test asserting less than it said, and
+the test gaps closed below. All were fixed.
+
+**Bytecode compared, not assumed.** HEAD's JSON and XML readers were compiled against today's
+engine and every method's instructions compared, the constant pool's numbering aside.
+`JsonRecords` differs only in its constructor and its static initialiser. In `XmlRecords`,
+`seek`, `element`, `value`, `pass` and `closed` are identical. What differs: `within`,
+`record` and `whole` only in the recording calls (`recording.declared(entered)`,
+`recording.begin(entered)`, run only where a reading records); `open` in testing the new
+`copying` field rather than looping over `copies`, once a reading; `next`, `makeImage`,
+`notUtf8`, `ranOut`, `unreadable` and `cutShort` only in calling `XmlPlaces` for their words;
+and the constructor. `RecordingReader`'s event methods are identical. The object's fields
+changed too, which bytecode does not show: `XmlRecords` gains `boolean copying` and loses the
+`String[][] declared` it kept for the recording, and the `int[]` of the pick each walked route
+is, `picks`, is named `walked`, as `XmlReader` names it. Cold in effect, and for the deferred
+benchmark to confirm.
+
+**Tests.** `TestPicks`; `TestTextInput` gains the opening's three ways and a stream past its
+start; `TestVerbatim` the end tag, written after a start; `TestXmlPlaces` the wording, the
+placing and running out between documents; `TestRecordingReader` the bindings a record is kept
+with, the innermost of a prefix winning and the record's own declaration its own.
+`TestEngineLayers` now walks every class of the engine's module, so that a class beside the
+seam or below it, which no tier names, is caught; `TestFormatSeam` refuses a format module
+whose package would be the seam's. The readers' own
+tests name `RecordReader.MAX_DEPTH`. `JsonParseBenchmark`, `XmlParseBenchmark` and
+`ParquetReadBenchmark` wait for the owner's word.
 
 ## 7. Left alone
 

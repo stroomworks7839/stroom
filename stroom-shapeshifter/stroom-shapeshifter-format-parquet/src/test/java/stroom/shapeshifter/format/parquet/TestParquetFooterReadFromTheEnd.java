@@ -18,10 +18,10 @@ package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Message;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import org.apache.parquet.format.FileMetaData;
 import org.apache.parquet.format.Util;

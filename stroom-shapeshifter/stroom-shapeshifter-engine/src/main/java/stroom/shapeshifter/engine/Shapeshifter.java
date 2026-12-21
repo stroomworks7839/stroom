@@ -20,7 +20,6 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.compile.Compiler;
 import stroom.shapeshifter.engine.exec.Run;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
@@ -30,6 +29,7 @@ import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;

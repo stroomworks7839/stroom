@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.format.api.FormatRegistry;
+import stroom.shapeshifter.format.api.RecordFormat;
 import stroom.shapeshifter.format.json.JsonFormatModule;
 import stroom.shapeshifter.format.parquet.ParquetFormatModule;
 import stroom.shapeshifter.format.xml.XmlFormatModule;

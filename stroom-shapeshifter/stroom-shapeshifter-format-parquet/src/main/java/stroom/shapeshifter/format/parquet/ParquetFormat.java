@@ -17,10 +17,10 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordFormat;
-import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.RecordFormat;
+import stroom.shapeshifter.format.api.RecordReader;
 
 import java.util.List;
 import java.util.Map;

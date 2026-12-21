@@ -20,8 +20,8 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;

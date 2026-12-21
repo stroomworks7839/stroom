@@ -19,8 +19,8 @@ package stroom.shapeshifter.pipeline.run;
 import stroom.pipeline.xml.converter.ParserFactory;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.pipeline.doc.StroomFormats;
 
 import org.xml.sax.XMLReader;

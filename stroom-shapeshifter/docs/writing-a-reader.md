@@ -16,7 +16,7 @@ A format lives in a module of its own, `stroom-shapeshifter-format-<name>`, in t
 `stroom.shapeshifter.format.<name>`, with its library as its own dependency and nobody else's. It
 may use, from the rest of Stroom:
 
-- the seam, the package `stroom.shapeshifter.engine.format`;
+- the seam, the package `stroom.shapeshifter.format.api`, which the engine's module holds;
 - `TypedValue`, `StreamSource` and `Encoding`, the values it makes and the bytes it reads;
 - `Route`, the routes it is given.
 
@@ -99,10 +99,16 @@ bytes held in memory. Read them through one of the seam's openers:
 
 | Opener | For |
 |---|---|
+| `TextInput.records(stream, opener, forward)` | a text format's whole opening: a stream in memory whose text is UTF-8 read in place by the opener, any other read forward as `TextInput`, and a stream that cannot be opened answered as unreadable. JSON and XML open this way |
 | `TextInput.open(stream)` | text read forward, as UTF-8, decoded as it is read where the stream says another encoding. Its `problem()` says why text ended early: bytes not in the encoding, or a source that ended short |
 | `UncheckedInput.open(stream)` | bytes read forward, as they are |
 | `WholeStream.open(stream, opener)` | the bytes held whole, up to `WholeStream.LIMIT` (256 MiB): in place where they are in memory already, else read into memory. For a format that cannot read forward |
 | `stream.source().open(position)` | a seekable source, opened at any place as often as needed, for a `SEEKABLE` format |
+
+A reader is made once per dispatch, from its `Pick`s; `new Picks(picks)` unpacks them into
+routes and arrays by pick (the fields read, and whether a record is given its image, copied or kept
+in order), which a reading takes into fields of its own. A format that nests stops at
+`RecordReader.MAX_DEPTH`, so that building a record, which recurses, can go no deeper.
 
 Opening is done in `open`, not later, so that a stream read once that has already passed its
 start is refused at once (`IllegalStateException`), which the reader answers as

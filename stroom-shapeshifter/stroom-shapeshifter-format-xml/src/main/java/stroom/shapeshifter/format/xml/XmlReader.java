@@ -18,15 +18,14 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordFields;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
-import stroom.shapeshifter.engine.format.TextInput;
-import stroom.shapeshifter.engine.format.WholeStream;
-import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.Picks;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
+import stroom.shapeshifter.format.api.TextInput;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import com.ctc.wstx.api.WstxInputProperties;
 import com.ctc.wstx.stax.WstxInputFactory;
@@ -51,10 +50,6 @@ import javax.xml.stream.XMLInputFactory;
 /// are bounded, as JSON's are.
 final class XmlReader implements RecordReader, WholeStream.Opener {
 
-    /// How deep a document may nest before it is unreadable: JSON's bound, so that building a
-    /// record, which recurses, can never go deeper than this.
-    static final int MAX_DEPTH = 500;
-
     /// Hardened as Stroom's own SAX factory is: no document type is read, so no entity beyond the
     /// five XML predefines is ever expanded and nothing outside the input is ever fetched. A
     /// document that declares one is refused by the reading, which sees it first. The documents
@@ -65,16 +60,11 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     private final XMLInputFactory factory;
     private final int limit;
     private final Routes routes;
-    private final int[] picks;
-    private final RecordFields[] fields;
-    private final boolean[] images;
-    /// By pick, whether a record's events are kept as it is read, to be copied as it stood.
-    private final boolean[] copies;
-    /// By pick, whether a record's elements keep the order their children came in (design 52 G3).
-    private final boolean[] orders;
+    /// By route walked, the pick it is.
+    private final int[] walked;
+    private final Picks picks;
     /// Whether its readings say what they pass over, to be copied through (design 52 §10.3).
     private final boolean passing;
-    private final boolean image;
 
     /// A reader of routes walked at once (design 51 step 4b2), as XML reads them ([XmlRoutes]), its
     /// text and images bounded by a limit.
@@ -97,58 +87,35 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         this.passing = passing;
         this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
         this.limit = limit;
+        this.picks = new Picks(picks);
         // A route that reaches nothing as XML reads it is walked by none
         final List<Route> read = new ArrayList<>();
-        final List<Integer> walked = new ArrayList<>();
-        this.fields = new RecordFields[picks.size()];
-        this.images = new boolean[picks.size()];
-        this.copies = new boolean[picks.size()];
-        this.orders = new boolean[picks.size()];
-        boolean any = false;
-        for (int pick = 0; pick < picks.size(); pick++) {
-            final Route asRead = XmlRoutes.asRead(picks.get(pick).route());
+        final List<Integer> walking = new ArrayList<>();
+        for (int pick = 0; pick < this.picks.size(); pick++) {
+            final Route asRead = XmlRoutes.asRead(this.picks.routes().get(pick));
             if (asRead != null) {
                 read.add(asRead);
-                walked.add(pick);
+                walking.add(pick);
             }
-            fields[pick] = RecordFields.of(picks.get(pick));
-            images[pick] = picks.get(pick).image();
-            copies[pick] = picks.get(pick).copy();
-            orders[pick] = picks.get(pick).ordered();
-            any |= images[pick];
         }
         this.routes = Routes.of(read);
-        this.picks = new int[walked.size()];
-        for (int route = 0; route < walked.size(); route++) {
-            this.picks[route] = walked.get(route);
+        this.walked = new int[walking.size()];
+        for (int route = 0; route < walking.size(); route++) {
+            this.walked[route] = walking.get(route);
         }
-        this.image = any;
     }
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        if (stream.source() instanceof StreamSource.Memory && !stream.encoding().decodesToUtf8()) {
-            return WholeStream.open(stream, this);
-        }
-        // Opened now, so that the source is this reading's from the start, and a stream read past
-        // its start is refused as one held whole is; a source that fails to read is the input's
-        // failure, which Woodstox must not take for the content's (design 50 §14, 1a). Text in
-        // another encoding is decoded as it is read (3d), over memory too.
-        final TextInput input;
-        try {
-            input = TextInput.open(stream);
-        } catch (final IllegalStateException e) {
-            return Records.unreadable("the content cannot be read: " + e.getMessage());
-        }
-        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, images, copies,
-                orders, passing, limit, routes, picks, fields);
+        return TextInput.records(stream, this, input -> new XmlRecords(factory,
+                new Utf8Reader(input, picks.anyImage(), limit), null, 0, input::problemAt, picks, passing, limit,
+                routes, walked));
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new XmlRecords(factory, new Utf8Reader(new ByteArrayInputStream(data, from, to - from), false, limit),
-                data, from, at -> null, new boolean[images.length], copies, orders, passing, limit, routes,
-                picks, fields);
+                data, from, at -> null, picks, passing, limit, routes, walked);
     }
 
     // Woodstox's factory, the most text it reads at once this limit. Woodstox counts a text it passes
@@ -162,7 +129,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         factory.setProperty(XMLInputFactory.IS_NAMESPACE_AWARE, true);
         factory.setProperty(XMLInputFactory.IS_COALESCING, true);
         factory.setProperty(WstxInputProperties.P_INPUT_PARSING_MODE, WstxInputProperties.PARSING_MODE_DOCUMENTS);
-        factory.setProperty(WstxInputProperties.P_MAX_ELEMENT_DEPTH, MAX_DEPTH);
+        factory.setProperty(WstxInputProperties.P_MAX_ELEMENT_DEPTH, RecordReader.MAX_DEPTH);
         factory.setProperty(WstxInputProperties.P_MAX_TEXT_LENGTH, limit);
         return factory;
     }

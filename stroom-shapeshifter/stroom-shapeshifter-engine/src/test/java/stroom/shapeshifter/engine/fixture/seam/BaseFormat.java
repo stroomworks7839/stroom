@@ -18,7 +18,7 @@
 
 package stroom.shapeshifter.engine.fixture.seam;
 
-import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.format.api.RecordFormat;
 
 /// What TestFormatSeam reads as a base a format shares, the class that implements
 /// [RecordFormat], which [IndirectFormat] extends.

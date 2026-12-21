@@ -16,12 +16,12 @@
 
 package stroom.shapeshifter.engine.fixture.keyvalue;
 
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordFields;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.RecordFields;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.TextInput;
 
 /// A `kv` dispatch's reader: what its templates read, fixed when they compile, and a reading of its
 /// own each time it is opened. It keeps nothing a reading changes.

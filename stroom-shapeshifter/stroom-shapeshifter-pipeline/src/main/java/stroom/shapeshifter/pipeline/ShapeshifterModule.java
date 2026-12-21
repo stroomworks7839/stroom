@@ -18,7 +18,7 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.docstore.api.DocumentStoreBinder;
 import stroom.resource.api.ResourceStore;
-import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.format.api.RecordFormat;
 import stroom.shapeshifter.pipeline.doc.ShapeshifterStore;
 import stroom.shapeshifter.pipeline.doc.ShapeshifterStoreImpl;
 import stroom.shapeshifter.pipeline.doc.StroomFormats;

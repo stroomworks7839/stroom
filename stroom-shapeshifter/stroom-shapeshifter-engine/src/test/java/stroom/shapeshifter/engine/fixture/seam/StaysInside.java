@@ -19,11 +19,11 @@
 package stroom.shapeshifter.engine.fixture.seam;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import java.util.List;
 

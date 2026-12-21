@@ -21,7 +21,6 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
@@ -29,6 +28,7 @@ import stroom.shapeshifter.engine.pattern.PatternCompiler;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
+import stroom.shapeshifter.format.api.FormatRegistry;
 
 import java.util.ArrayList;
 import java.util.HashSet;

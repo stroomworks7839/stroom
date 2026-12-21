@@ -19,7 +19,6 @@ package stroom.shapeshifter.engine.exec;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
@@ -31,6 +30,7 @@ import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.report.TraceRecorder;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;

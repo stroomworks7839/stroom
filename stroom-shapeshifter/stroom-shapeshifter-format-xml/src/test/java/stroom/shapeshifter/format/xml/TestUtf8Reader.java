@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.format.xml;
 
-import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.format.api.Records;
 
 import org.junit.jupiter.api.Test;
 

@@ -16,22 +16,19 @@
 
 package stroom.shapeshifter.format.json;
 
-import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordFields;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.Routes;
-import stroom.shapeshifter.engine.format.TextInput;
-import stroom.shapeshifter.engine.format.WholeStream;
-import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.Picks;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.Records;
+import stroom.shapeshifter.format.api.Routes;
+import stroom.shapeshifter.format.api.TextInput;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /// A json dispatch's reader: its routes, the fields read at each, and whether group 0 is, fixed
@@ -47,11 +44,6 @@ import java.util.List;
 /// 3d), over memory too.
 final class JsonReader implements RecordReader, WholeStream.Opener {
 
-    /// How deep a document may nest before it is unreadable: Jackson's own default, named here so
-    /// that it is a decision rather than an inheritance, and so that filling a record, which
-    /// recurses, can never go deeper than this.
-    static final int MAX_DEPTH = 500;
-
     // Jackson's other limits, on a number's length, a name's and a string's, are raised to
     // WholeStream.LIMIT, the most a held input ever was: past Jackson's defaults P4 reads a number
     // no long holds as its text, and past the limit a value is unreadable, where a stream read
@@ -63,10 +55,7 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     private final JsonFactory factory;
     private final int limit;
     private final Routes routes;
-    private final RecordFields[] fields;
-    private final boolean[] images;
-    /// By pick, whether a record is kept as it stood, to be copied (design 52 §10.2).
-    private final boolean[] copies;
+    private final Picks picks;
     /// Whether its readings say what they pass over, to be copied through (design 52 §10.3).
     private final boolean passing;
 
@@ -90,49 +79,28 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
         this.passing = passing;
         this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
         this.limit = limit;
-        final List<Route> routes = new ArrayList<>();
-        this.fields = new RecordFields[picks.size()];
-        this.images = new boolean[picks.size()];
-        this.copies = new boolean[picks.size()];
-        for (int pick = 0; pick < picks.size(); pick++) {
-            routes.add(picks.get(pick).route());
-            fields[pick] = RecordFields.of(picks.get(pick));
-            images[pick] = picks.get(pick).image();
-            copies[pick] = picks.get(pick).copy();
-        }
-        this.routes = Routes.of(routes);
+        this.picks = new Picks(picks);
+        this.routes = Routes.of(this.picks.routes());
     }
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        if (stream.source() instanceof StreamSource.Memory && !stream.encoding().decodesToUtf8()) {
-            return WholeStream.open(stream, this);
-        }
-        // Opened now, so that the source is this reading's from the start, and a stream read past
-        // its start is refused as one held whole is; a source that fails to read is the input's
-        // failure, which Jackson must not take for the content's (design 50 §14, 1a). Text in
-        // another encoding is decoded as it is read (3d), over memory too.
-        final TextInput input;
-        try {
-            input = TextInput.open(stream);
-        } catch (final IllegalStateException e) {
-            return Records.unreadable("the content cannot be read: " + e.getMessage());
-        }
-        return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), input),
-                input::problemAt, routes, fields, images, copies, passing, limit);
+        return TextInput.records(stream, this, input -> new JsonRecords(factory,
+                made -> made.createParser(ObjectReadContext.empty(), input), input::problemAt, routes, picks,
+                passing, limit));
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), data, from,
-                to - from), at -> null, routes, fields, images, copies, passing, limit);
+                to - from), at -> null, routes, picks, passing, limit);
     }
 
     // Jackson's factory, its limits these
     private static JsonFactory factory(final int limit) {
         return JsonFactory.builder()
                 .streamReadConstraints(StreamReadConstraints.builder()
-                        .maxNestingDepth(MAX_DEPTH)
+                        .maxNestingDepth(RecordReader.MAX_DEPTH)
                         .maxNumberLength(limit)
                         .maxNameLength(limit)
                         .maxStringLength(limit)

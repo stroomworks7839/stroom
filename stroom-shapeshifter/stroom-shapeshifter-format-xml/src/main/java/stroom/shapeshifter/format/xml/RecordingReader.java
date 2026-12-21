@@ -16,11 +16,13 @@
 
 package stroom.shapeshifter.format.xml;
 
-import stroom.shapeshifter.engine.format.Verbatim;
+import stroom.shapeshifter.format.api.Verbatim;
 
 import org.codehaus.stax2.XMLStreamReader2;
 import org.codehaus.stax2.util.StreamReader2Delegate;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 
@@ -32,7 +34,13 @@ import javax.xml.stream.XMLStreamException;
 /// Only a reading with a pick that copies is wrapped, so a reading without one pays nothing.
 final class RecordingReader extends StreamReader2Delegate {
 
+    /// The namespace bindings of an element, or a scope, that has none: shared, as most do.
+    private static final String[] NO_BINDINGS = new String[0];
+
     private final long limit;
+    /// By level entered on the routes, the bindings the element there declares, as `prefix, uri`
+    /// pairs, which a record kept within it is kept with.
+    private final String[][] declared;
     private Verbatim kept;
     private int depth;
 
@@ -41,16 +49,37 @@ final class RecordingReader extends StreamReader2Delegate {
     /// @param parser the parser
     /// @param limit  the most characters a record kept may hold ([Verbatim#Verbatim(long)]), past
     ///               which keeping it throws [Verbatim.TooLarge]
-    RecordingReader(final XMLStreamReader2 parser, final long limit) {
+    /// @param levels how many levels the routes may enter
+    RecordingReader(final XMLStreamReader2 parser, final long limit, final int levels) {
         super(parser);
         this.limit = limit;
+        this.declared = new String[levels][];
     }
 
-    /// Keep the element the parser is at, from its start to its end.
+    /// The element the parser is at is entered on the routes at a level: the bindings it declares
+    /// are in scope for a record kept within it.
     ///
-    /// @param inherited the bindings in scope from the elements around it, as `prefix, uri` pairs,
-    ///                  which it is copied with besides its own; those it declares again are its own
-    void begin(final String[] inherited) {
+    /// @param level the level, counted from 0 at the outermost
+    void declared(final int level) {
+        final int count = getNamespaceCount();
+        if (count == 0) {
+            declared[level] = NO_BINDINGS;
+            return;
+        }
+        final String[] pairs = new String[count * 2];
+        for (int i = 0; i < count; i++) {
+            pairs[i * 2] = nullToEmpty(getNamespacePrefix(i));
+            pairs[i * 2 + 1] = nullToEmpty(getNamespaceURI(i));
+        }
+        declared[level] = pairs;
+    }
+
+    /// Keep the element the parser is at, from its start to its end, with the bindings in scope
+    /// from the elements entered around it besides its own; those it declares again are its own.
+    ///
+    /// @param entered how many levels are entered around it, whose bindings [#declared] kept
+    void begin(final int entered) {
+        final String[] inherited = inherited(entered);
         kept = new Verbatim(limit);
         depth = 0;
         start();
@@ -135,6 +164,32 @@ final class RecordingReader extends StreamReader2Delegate {
         for (int i = 0; i < getAttributeCount(); i++) {
             kept.attribute(qualified(getAttributePrefix(i), getAttributeLocalName(i)), getAttributeValue(i));
         }
+    }
+
+    // The bindings in scope from the levels entered, the innermost of a prefix's winning, as prefix,
+    // uri pairs
+    private String[] inherited(final int entered) {
+        Map<String, String> scope = null;
+        for (int level = 0; level < entered; level++) {
+            final String[] pairs = declared[level];
+            for (int i = 0; i < pairs.length; i += 2) {
+                if (scope == null) {
+                    scope = new LinkedHashMap<>();
+                }
+                scope.put(pairs[i], pairs[i + 1]);
+            }
+        }
+        // Most documents declare nothing above their records, and a record each is many
+        if (scope == null) {
+            return NO_BINDINGS;
+        }
+        final String[] pairs = new String[scope.size() * 2];
+        int i = 0;
+        for (final Map.Entry<String, String> binding : scope.entrySet()) {
+            pairs[i++] = binding.getKey();
+            pairs[i++] = binding.getValue();
+        }
+        return pairs;
     }
 
     private boolean declaresItself(final String prefix) {

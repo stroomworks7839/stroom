@@ -18,9 +18,9 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.ReaderNote;
+import stroom.shapeshifter.format.api.FormatRegistry;
+import stroom.shapeshifter.format.api.RecordFormat;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -16,11 +16,11 @@
 
 package stroom.shapeshifter.format.json;
 
-import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.RecordFormat;
-import stroom.shapeshifter.engine.format.RecordReader;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.format.api.Pick;
+import stroom.shapeshifter.format.api.RecordFormat;
+import stroom.shapeshifter.format.api.RecordReader;
+import stroom.shapeshifter.format.api.WholeStream;
 
 import java.util.List;
 import java.util.Map;

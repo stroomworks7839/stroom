@@ -18,7 +18,6 @@ package stroom.shapeshifter.engine;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Severity;
-import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
@@ -32,6 +31,7 @@ import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.report.Message;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.api.FormatRegistry;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
