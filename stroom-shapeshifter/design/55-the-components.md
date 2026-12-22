@@ -8,10 +8,10 @@ of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and 
 built, Q7's key spelling still to be put to the owner.
 The deferred measurements of the built steps were run on the night of 2026-12-21, on the owner's
 word (§6.12): no step's cost is beyond the box's noise. S8's apparent 2% on the XML reader's
-own row did not survive ten forks the next morning. S10, the first hot step, is built (§6.13), its
-inlining probe clean and its benchmark waiting for the owner's word; so is S11(a), the report and
-the frame tree out of `Level` (§6.14), whose probe shows `runBody` now inlined into
-`processMatch`, a change of compiled shape on every match that its benchmark must answer.
+own row did not survive ten forks the next morning. S10, the first hot step, and S11(a), the
+report and the frame tree out of `Level`, are built and measured (§6.13, §6.14): both neutral.
+S11(a)'s inlining of `runBody` into `processMatch` costs nothing measurable, and its apparent 8%
+on `avro_users` did not survive ten forks.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -593,8 +593,8 @@ steps do not depend on it unless stated.
 | **S7** The pipeline's packages and its one launcher. **Done 2026-12-21** (§6.7) | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
 | **S8** The readers' shared half. **Cold half done 2026-12-21** (§6.8); `XmlValues` and the passing counters wait with the hot steps | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
-| **S10** `Run` composes; run constants stop travelling. **Built 2026-12-22** (§6.13), stages (1) and (2) passed; stage (3) waits for the owner's word | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces eleven ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
-| **S11** Split `Level`. **(a) built 2026-12-22** (§6.14), stages (1) and (2) run; `runBody` now inlines, so stage (3) is owed | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
+| **S10** `Run` composes; run constants stop travelling. **Done 2026-12-22** (§6.13), all three stages passed | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces eleven ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
+| **S11** Split `Level`. **(a) done 2026-12-22** (§6.14), all three stages passed | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
 | **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
@@ -1289,8 +1289,11 @@ new: `InputWindow.canGrow` is no longer inlined (low call-site frequency), since
 `refilled`, which runs only when the window's end decides a pass. The rest is sizes, the changed
 methods', and differences within the control's (15, 32 and 100 callees on the three rows).
 
-**Not yet run.** Stage (3), the interleaved run rows, waits for the owner's word, to be run
-with the next hot step's in the evening.
+**Stage (3), on the owner's word.** Run with S11(a)'s (§6.14), 2026-12-22, every workload's run
+row, S10's parent 25e2f96b68, S10 and S11(a) rotated over three rounds, five forks each
+(`design/benchmarks/2026-12-22-s10-s11a-run/`). S10 against its parent: every row within ±1.6%
+but `ausearch`, −3.4%, its rounds −3.1%, −6.0% and −1.2% and its spread the run's widest (1.37):
+noise. Neutral.
 
 **Tests.** `TestInputWindow` (the root's window placed with its mark counted, a watched one, a
 stream handed on unplaced however much is consumed, a stream root's input handed on whole
@@ -1349,9 +1352,17 @@ as before; `Body.body` and `Level.match` are not among the differences. `FrameTr
 on every row; `LevelReport`'s methods inline where they ran or fail as too big where they ran
 cold, as in `Level` before.
 
-**Owed.** Stage (3): the flip is on every match of every row, so it is measured, not argued,
-with S10's run rows, on the owner's word. If it costs, `runBody` is pinned back over 325 or
-`processMatch` kept under the inlined size, and the move stays.
+**Stage (3), on the owner's word.** With S10's (§6.13), 2026-12-22. Against S10, at three
+rounds of five forks: `avro_users` −7.8% (rounds −12.1%, −8.1%, −3.3%), `json_in_log_line`
+−4.4%, `xml_native` −3.5%, `ausearch` +4.2%, the other eleven rows within ±2.6%. Those four
+rows again at ten forks, alternated: `avro_users` +3.1%, `json_in_log_line` +0.2%, `xml_native`
++2.4%, `ausearch` +2.2%. The three-round reading was the forks' modes (S10's `avro_users` had a
+fork at 273 against a median near 387, spread 1.49), not the change, as S8's and S9's were
+(§6.12). `PrintInlining` on `avro_users`, which the record path dominates and stage (2) had not
+sampled, with a control (28 callees differ): `runRecord`'s verdict is unchanged; the
+differences are stage (2)'s, `runBody` into `processMatch` and `processMatch` not always into
+`dispatchLevel`, and the moved methods' names. Neutral: the change of compiled shape costs
+nothing measurable, and `runBody` is left under 325.
 
 **Tests.** `TestFrameTrace` (7: numbering and the document first, a frame's place at the root,
 deeper and unlocated, the arrays grown with a shallow place kept, an attempt in its parent frame
