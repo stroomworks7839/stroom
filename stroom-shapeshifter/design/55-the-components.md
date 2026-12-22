@@ -6,6 +6,9 @@ the cycles §2.3, §2.4 and C2 to C4, C6 and part of C8 describe, which S4 remov
 its `Route` (§6.6), with the step budget
 of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and the rest is not
 built, Q7's key spelling still to be put to the owner.
+The deferred measurements of the built steps were run on the night of 2026-12-21, on the owner's
+word (§6.12): no step's cost is beyond the box's noise. S8's apparent 2% on the XML reader's
+own row did not survive ten forks the next morning.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -1189,6 +1192,60 @@ round-trip every kind, which the engine's `TestEveryVariant` does.
 **Gate.** Every shapeshifter module's tests and Checkstyle, `formatSeam`, `stroom-core-client`'s
 tests and Checkstyle, the workbench's compile and Checkstyle, and the Shapeshifter workbench
 stories in the browser (352, with the runner's self-test), which build the GWT bundle.
+
+### 6.12 The deferred measurements, run (night of 2026-12-21)
+
+Asked for by the owner ("run benchmarks all night"). Every step built so far is cold by design
+and was gated by stage (1) alone; this is stages (2) and (3) for them, together, and the
+element-heavy row S15's second commit waited on. Not run: S6's `Route` probe, because the
+`Route` is not built. The results, the scripts and the two readers are in
+`benchmarks/2026-12-22-design55-night/`.
+
+**Method.** A detached worktree per commit outside the checkout, removed afterwards; JMH run
+directly on cpus 4 to 15, each run waiting for a load under 0.7; the box otherwise idle (load
+0.2 at the start). Each comparison interleaved, its order alternated round by round (rotated,
+for three points), three rounds unless said. A reading is a sign held across rounds, not a
+pooled mean: the fork spreads (each side's slowest fork mean against its fastest) were 1.02 to
+1.24 on most rows, wider than most deltas below. Where one reading looked like a cost, it was run
+again at more forks before being written down; two of three did not survive that.
+
+**Stage (2), inlining.** `PrintInlining` (`-f 1 -wi 3 -i 2`) on `regex_lines`,
+`ausearch_dispatch` and `win_sec` before S2 (`b6952b20b3`) and at T3 (`0b4c39d230`), compared
+callee by callee with package names stripped and the known renames mapped (`inlining-diffs.txt`).
+A control, the same commit twice, differs on 20 and 31 callees on the first two rows: a single
+fork's verdicts depend on when each call site happened to warm. Across design 55 they differ on
+10 and 30, within that. What is not noise is size, and no pinned method's size moved:
+`dispatchLevel` 670, `streamLevel` 774, `laxMatch` 685, `match` 342, `searchingMatch` 308,
+`processMatch` 196, `regexMatch` 177, `Body.body` 432, `Body.apply` 335, the same at both ends. The sizes that did move are cold: `Run.run` 311 to 342 (once a
+run), `modeName` from `Body` to `Template`, the compiler's classes S5 split. Across S9
+(`72e6e08d34` to `808d47e4c7`), the tree's rows differ on one or two callees of 51 to 67 and
+Pike's on compile-time code only, with one finding: `Words` is no longer loaded when C2 compiles
+`Assertions.holds`, since the evaluator left it, so a word-boundary site in these rows (which
+have none) compiles as an uncommon trap; a pattern with `\b` loads the class and recompiles
+once.
+
+**Stage (3), timings.** B against A, positive is B faster; per-round deltas in brackets.
+
+| Comparison | Rows | Reading |
+|---|---|---|
+| The engine's run rows, before S2 against T3 (5 forks, 3 rounds) | all 15 | Every row within ±2%. Held in sign across rounds: `win_sec` +1.1% (+1.7, +0.5, +1.2); `avro_users` −1.5% (−0.7, −1.3, −2.4); `ausearch_dispatch` −0.8% (−0.6, −1.4, −0.6). `element_storm`, the element-heavy row Q8's sinks waited on, +0.7% (−1.4, +1.0, +2.7): neutral. |
+| The engine's compile rows, the same | all 15 | Within ±3%. Held in sign: `json_native` +3.0%, `avro_users` +2.8%, `element_storm` −2.1%, `log_sessions` −2.5%. Compile is once a stream. |
+| S7: the DS3 head-to-head, `808d47e4c7` against `400f3d9db6` (2 forks, 3 rounds) | 24 | Shapeshifter's rows −1.3% to +0.0% with mixed rounds but `021_trimmed_values` −2.9% (−3.4, −3.5, −1.6). DS3's own rows, which S7 does not reach, moved −3.8% to +3.2%: the envelope. Neutral. |
+| S8: JSON, `400f3d9db6` against `1916949364`, a million records | 5 | At 2 forks, `shapeshifterBytes` (the regex path, which S8 touched only by renaming imports) read −8.0% in all three rounds. Rerun at 5 forks with T3 as a third point: +1.4% (−0.5, +4.1, +0.6), and T3 +0.3% against S7. The row is bimodal (fork means about 1,190 or 1,300 ms) and the first run's few forks fell unevenly. Neutral; Jackson's control moved −11.5% to +8.5% a round. |
+| S8: XML, the same | 5, then 3 | `shapeshifterNativeBytes`, the native XML reader S8 split, −2.3% (−0.9, −3.8, −2.2) at 2 forks and −2.0% (−3.7, −0.4) at 5: five rounds of five slower, fork spreads 1.04 to 1.13, Woodstox's control +0.2% at 5 forks. `shapeshifterBytes` −2.1% at 2 forks, +0.7% at 5: noise. `shapeshifterNativeString` +2.7%, mixed. Settled the next morning at 10 forks, on the owner's word: `shapeshifterNativeBytes` **+1.3%** (+1.7, +1.0), Woodstox −0.7%. The first fork of every run, either side, read about 2,650 ms against about 2,200 for the rest; at two to five forks a run, where that fork fell decided the sign. Neutral. |
+| S8: Parquet, the same | 2 | `held` −0.8%, `onDisk` +3.5% (one round +12.2%, spread 1.29). Neutral; Parquet does not use `Picks`. |
+| S9: the tree and Pike, `72e6e08d34` against `808d47e4c7` (5 forks, 3 rounds) | 16 | The tree within −1.2% to +2.3%, mixed. Pike's `FILENAME_HIT` −3.2% in all three rounds with spreads of 1.01 to 1.04: rerun at 10 forks, −0.3%. `KV_MISS` −2.4%, at 10 forks +0.3%. `BOUNDED_MISS` +2.3%, at 10 forks +3.4% (+4.1, +2.8): faster. Neutral or better. |
+
+**What this settles.** S2 to S5, S7, S9, S6's cold half and S15 cost nothing these rows can see,
+and Q8's namespace helpers are confirmed on `element_storm`. Design 55's cold steps together
+read neutral on the engine's run rows, and §6.2's sizes hold. S8's one reading that looked like
+a cost, the native XML reader's row slower in five rounds of five, was settled at 10 forks as
+noise (+1.3% to S8), as its code said it should be: per element, S8 left `seek`, `element`,
+`value`, `pass` and `closed` byte-identical, and the recording calls it changed run only where a
+reading copies, which this row's project (`xml-parse-native.project.json`) does not. Three
+3-round readings of a cost were made this night and none survived more forks; the lesson is
+recorded with the box's notes. S8's hot half (`XmlValues.value`, the passing counters) is still
+unbuilt, and wants its own benchmark when it is.
 
 ## 7. Left alone
 
