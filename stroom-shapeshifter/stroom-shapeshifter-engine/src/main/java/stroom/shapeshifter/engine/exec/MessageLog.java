@@ -38,7 +38,7 @@ final class MessageLog extends ArrayList<Message> {
         this.instrument = instrument;
     }
 
-    /// Who says which frame is open; the level, once it exists.
+    /// Who says which frame is open; the run's frame trace, once it exists.
     void frames(final LongSupplier frame) {
         this.frame = frame;
     }

@@ -1996,7 +1996,7 @@ final class Body {
     private static boolean handsOn(final TypedValue selected) {
         if (selected instanceof final TypedValue.Bytes bytes) {
             final int from = bytes.readOffset();
-            return Level.hasContent(bytes.readArray(), from, from + bytes.readLength());
+            return LevelReport.hasContent(bytes.readArray(), from, from + bytes.readLength());
         }
         return selected != null && !selected.isEmpty();
     }

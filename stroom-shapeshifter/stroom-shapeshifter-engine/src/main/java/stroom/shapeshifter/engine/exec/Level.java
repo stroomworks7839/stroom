@@ -52,7 +52,8 @@ import java.util.Arrays;
 /// first template that matches wins one match, and the choice re-opens from the first. Strict
 /// and lexer modes ask the anchored question (D36); the lexer takes the longest. A classify
 /// level runs every matching template once and consumes nothing; an `any` level searches
-/// a working copy and excises what it matches. Skipping is reported, never silent. What a
+/// a working copy and excises what it matches. Skipping is reported, never silent, by the run's
+/// [LevelReport], and the frame tree a watched run sees is kept by its [FrameTrace]. What a
 /// counted match does — restarts its captures' lists on a first match (E19), reports a skipped prefix, sets the
 /// engine's counters — is one method the consuming modes share, and what a wanted match with
 /// content does — binds captures, runs its body through the body interpreter, measures the
@@ -74,9 +75,6 @@ final class Level {
     /// it dispatches start at depth 0, as a byte root's do.
     private static final int ABOVE_THE_ROOT = -1;
 
-    /// How many bytes of unmatched content a message shows.
-    private static final int PREVIEW = 200;
-
     /// How many starts past the cursor a lax pass's first round of searches covers; each round after
     /// covers twice the one before, so a pass searches about what it skips, however long the skip. Small,
     /// because short skips are the common ones and each search costs a little before it reads a byte:
@@ -93,18 +91,23 @@ final class Level {
     // Told of each attempt: the instrument, or none where it asks not to be (design 56 L5), so that
     // a run watched only for where its matches lie makes the calls an unwatched run makes
     private final Instrument attempts;
-    // Whether the instrument traces what the run holds (design 53 W4): only then are groups,
-    // content, captures and instructions reported
+    // Whether the instrument traces what the run holds (design 53 W4): only then are captures and
+    // instructions reported (a match's groups and content are the trace's to report)
     private final boolean traced;
     private final MessageLog messages;
     private final VarRegistry vars;
     private final FunctionRuntime functions;
+    /// The frame tree the instrument sees (design 18 §7), and where each frame lies: built over this
+    /// level's own instrument, since an attempt's timing starts here and stops there.
+    private final FrameTrace trace;
+    /// What the level says of what it could not match, skipped or was short of.
+    private final LevelReport report;
     /// The body interpreter a winning match's body is handed to, told once by the run
     /// ([#runsBodiesWith]), which builds the two and closes the cycle between them.
     private Body body;
 
-    /// The run's encoding in force (design 32), which the level decodes previews with and resolves
-    /// each template's effective encoding against: the tag on every group it matches.
+    /// The run's encoding in force (design 32), which the level resolves each template's effective
+    /// encoding against: the tag on every group it matches.
     private final Encoding encoding;
 
     /// Whether the last match sequence had a part short of bytes, or a pattern part whose
@@ -114,21 +117,13 @@ final class Level {
     // Where the splitter says whether the end cut short a token it tested: one array for the run
     private final boolean[] splitCutShort = new boolean[1];
 
-    // The frame tree as it opens (design 18 §7 G1, G2): frames numbered from one across the
-    // run; per depth, the frame whose body is running there, where its content starts in its
-    // array, and whether the level's bytes are located in the input. Sized for a deep dispatch
-    // and grown if one goes deeper; the arrays are per Level, and a Level is per run.
-    private long nextFrame;
-
-    private long[] frameAt = new long[16];
-    private int[] frameContentStart = new int[16];
-    private boolean[] levelLocatable = new boolean[16];
-
     Level(final Instrument instrument,
           final MessageLog messages,
           final VarRegistry vars,
           final FunctionRuntime functions,
-          final Encoding encoding) {
+          final Encoding encoding,
+          final FrameTrace trace,
+          final LevelReport report) {
         this.instrument = instrument;
         this.attempts = instrument.reportsAttempts()
                 ? instrument
@@ -138,6 +133,8 @@ final class Level {
         this.vars = vars;
         this.functions = functions;
         this.encoding = encoding;
+        this.trace = trace;
+        this.report = report;
     }
 
     /// Tell the level the body interpreter it hands a winning match's body to: the run's, built
@@ -210,7 +207,7 @@ final class Level {
                                final Dispatch dispatch,
                                final ByteSource source,
                                final TypedValue value) {
-        enterLevel(depth, inputBase);
+        trace.enterLevel(depth, inputBase);
         if (dispatch == Dispatch.CLASSIFY) {
             classify(templates, data, from, to, out, inputBase, ignoreErrors, depth, source, value);
             return;
@@ -264,7 +261,7 @@ final class Level {
                     // A match its conditions refuses is no match (design 51 §6.3)
                     attempt = null;
                 }
-                attempted(depth, candidate.template().id(), timing, attempt != null,
+                trace.attempted(depth, candidate.template().id(), timing, attempt != null,
                         locate(inputBase, cursor - from), cursor);
                 if (attempt == null) {
                     continue;
@@ -292,7 +289,7 @@ final class Level {
             // own match is the authored skip; what it searched past to reach it is reported
             // (design 53 W9).
             if (candidate.consume()) {
-                skipped(template, match, data, cursor, locate(inputBase, cursor - from), ignoreErrors);
+                report.skipped(template, match, data, cursor, locate(inputBase, cursor - from), ignoreErrors);
                 processEater(candidate, match, out, locate(inputBase, cursor - from), ignoreErrors, depth);
                 cursor += match.advance();
                 continue;
@@ -305,7 +302,7 @@ final class Level {
             // The choice re-opens from the first template.
         }
 
-        report(templates, counts, allowed, ignoreErrors, data, cursor, to, locate(inputBase, 0),
+        report.levelEnded(templates, counts, allowed, ignoreErrors, data, cursor, to, locate(inputBase, 0),
                 locate(inputBase, cursor - from));
     }
 
@@ -341,7 +338,7 @@ final class Level {
             }
         }
         if (reportSkips) {
-            skipped(template, match, data, cursor, locateBase, ignoreErrors);
+            report.skipped(template, match, data, cursor, locateBase, ignoreErrors);
         }
         vars.frames().match(matchCount);
         vars.frames().place();
@@ -359,23 +356,6 @@ final class Level {
         }
         if (wanted) {
             runBody(candidate, match, matchCount, out, locateBase, ignoreErrors, depth);
-        }
-    }
-
-    /// What a match searched past to reach its match, reported, never silent (D34): a counted
-    /// match's skip, and an eater's too, since what lay before its match was not eaten (design 53
-    /// W9).
-    private void skipped(final Template template,
-                         final MatchResult match,
-                         final byte[] data,
-                         final int cursor,
-                         final long locateBase,
-                         final boolean ignoreErrors) {
-        if (match.matchStart() > 0 && !ignoreErrors && !template.ignoreErrors()) {
-            messages.add(new Message(Severity.ERROR,
-                    "Expression '" + template.name()
-                    + "' failed to match from the start of the content. Skipped: ["
-                    + preview(data, cursor, cursor + match.matchStart()) + "]"), locate(locateBase, 0));
         }
     }
 
@@ -478,7 +458,7 @@ final class Level {
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
         final long begun = window.place();
-        enterLevel(depth, begun);
+        trace.enterLevel(depth, begun);
         final TookNothing nothing = new TookNothing(templates);
 
         while (!window.isEmpty() || window.belowHalf()) {
@@ -531,7 +511,7 @@ final class Level {
                 if (attemptRanOut && ranOut < 0) {
                     ranOut = i;
                 }
-                attempted(depth, candidate.template().id(), timing, attempt != null, window.place(), start);
+                trace.attempted(depth, candidate.template().id(), timing, attempt != null, window.place(), start);
                 if (attempt == null) {
                     continue;
                 }
@@ -567,7 +547,7 @@ final class Level {
             final Template template = candidate.template();
 
             if (candidate.consume()) {
-                skipped(template, match, window.bytes(), start, window.place(), ignoreErrors);
+                report.skipped(template, match, window.bytes(), start, window.place(), ignoreErrors);
                 processEater(candidate, match, out, window.place(), ignoreErrors, depth);
                 window.consume(match.advance());
                 continue;
@@ -579,7 +559,7 @@ final class Level {
             window.consume(match.advance());
         }
 
-        reportStream(templates, counts, allowed, ignoreErrors, window, begun, window.place());
+        report.streamEnded(templates, counts, allowed, ignoreErrors, window, begun, window.place());
     }
 
     // A pass the window's end decided: refilled, to be judged again against more, where the window can
@@ -635,7 +615,7 @@ final class Level {
             cursor += takeLax(templates, pass.winner, counts, match, data, cursor, locateBase, out,
                     ignoreErrors, depth);
         }
-        report(templates, counts, allowed, ignoreErrors, data, cursor, to, locate(inputBase, 0),
+        report.levelEnded(templates, counts, allowed, ignoreErrors, data, cursor, to, locate(inputBase, 0),
                 locate(inputBase, cursor - from));
     }
 
@@ -650,7 +630,7 @@ final class Level {
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
         final long begun = window.place();
-        enterLevel(depth, begun);
+        trace.enterLevel(depth, begun);
         final LaxPass pass = new LaxPass(new TookNothing(templates));
         while (!window.isEmpty() || window.belowHalf()) {
             if (window.belowHalf()) {
@@ -679,7 +659,7 @@ final class Level {
             window.consume(takeLax(templates, pass.winner, counts, match, window.bytes(), start, locateBase,
                     out, ignoreErrors, depth));
         }
-        reportStream(templates, counts, allowed, ignoreErrors, window, begun, window.place());
+        report.streamEnded(templates, counts, allowed, ignoreErrors, window, begun, window.place());
     }
 
     /// One lax pass (design 54 Q2): the match that starts earliest wins, a tie to the template listed
@@ -758,7 +738,7 @@ final class Level {
                 && !holds(conditions, attempt, counts[i] + 1, parentMatch, out, depth)) {
                 attempt = null;
             }
-            attempted(depth, candidate.template().id(), timing, attempt != null, locateBase, cursor);
+            trace.attempted(depth, candidate.template().id(), timing, attempt != null, locateBase, cursor);
             if (attempt != null) {
                 pass.winner = i;
                 return attempt;
@@ -849,7 +829,7 @@ final class Level {
         final int at = pass.matched
                 ? pass.searchedTo[index]
                 : from;
-        attempted(depth, candidate.template().id(), timing, found != null, locate(locateBase, at - cursor), at);
+        trace.attempted(depth, candidate.template().id(), timing, found != null, locate(locateBase, at - cursor), at);
         return found;
     }
 
@@ -978,7 +958,7 @@ final class Level {
         final CompiledTemplate candidate = templates[winner];
         final Template template = candidate.template();
         if (candidate.consume()) {
-            skipped(template, match, data, cursor, locateBase, ignoreErrors);
+            report.skipped(template, match, data, cursor, locateBase, ignoreErrors);
             processEater(candidate, match, out, locateBase, ignoreErrors, depth);
             return match.advance();
         }
@@ -1010,7 +990,7 @@ final class Level {
         // it would be overwritten under a slice: this level's groups are copies whatever the
         // caller's source was (design 37 §5). For the same reason no frame here is a slice of
         // the parent's content: each reports its bytes.
-        levelLocatable[depth] = false;
+        trace.unlocated(depth);
         final ByteSource source = new ByteSource.Copying(work);
         int length = work.length;
         long base = inputBase;
@@ -1054,7 +1034,7 @@ final class Level {
                 }
                 // The working buffer compacts as templates eat: its indexes mean nothing in the
                 // parent's content, so an any-level attempt has only its input offset.
-                attempted(depth, candidate.template().id(), timing, match != null, locate(base, 0),
+                trace.attempted(depth, candidate.template().id(), timing, match != null, locate(base, 0),
                         Instrument.NOT_A_SLICE);
                 if (match == null) {
                     continue;
@@ -1081,7 +1061,7 @@ final class Level {
             }
         }
 
-        report(templates, counts, allowed, ignoreErrors, work, 0, length, base, base);
+        report.levelEnded(templates, counts, allowed, ignoreErrors, work, 0, length, base, base);
     }
 
     /// A classify level: one pass, every matching template runs, and the cursor never moves (D36).
@@ -1127,7 +1107,7 @@ final class Level {
                 && !holds(conditions, match, 1, parentMatch, out, depth)) {
                 match = null;
             }
-            attempted(depth, template.id(), timing, match != null, locate(inputBase, 0), from);
+            trace.attempted(depth, template.id(), timing, match != null, locate(inputBase, 0), from);
             if (match == null) {
                 continue;
             }
@@ -1141,7 +1121,8 @@ final class Level {
             }
         }
         // Nothing is taken, so nothing is left unmatched: only the minimums are judged
-        report(templates, counts, allowed, ignoreErrors, data, to, to, locate(inputBase, 0), Instrument.UNLOCATABLE);
+        report.levelEnded(templates, counts, allowed, ignoreErrors, data, to, to, locate(inputBase, 0),
+                Instrument.UNLOCATABLE);
     }
 
     /// A level of records (design 50 §15): one reading for the dispatch, a format's over what was
@@ -1207,7 +1188,7 @@ final class Level {
                             final int depth,
                             final Dispatch dispatch,
                             final String mode) {
-        enterLevel(depth, inputBase);
+        trace.enterLevel(depth, inputBase);
         final int[] counts = new int[templates.length];
         final int[][] indexes = level.indexes();
         final int[] at = level.at();
@@ -1296,7 +1277,7 @@ final class Level {
                 match.verbatim(records.verbatim());
                 final boolean takes = candidate.conditions() == null
                                       || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out, depth);
-                attempted(depth, candidate.template().id(), timing, takes, inputOffset, index);
+                trace.attempted(depth, candidate.template().id(), timing, takes, inputOffset, index);
                 if (!takes) {
                     continue;
                 }
@@ -1332,8 +1313,8 @@ final class Level {
         for (int i = 0; i < templates.length; i++) {
             allowed[i] = atParentMatch(templates[i], parentPlace);
         }
-        reportRecords(templates, counts, allowed, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0, firstUntaken,
-                mode);
+        report.recordsEnded(templates, counts, allowed, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0,
+                firstUntaken, mode);
     }
 
     /// A record no template took, copying through: written as it stood. Its events were kept where a
@@ -1427,30 +1408,6 @@ final class Level {
         throw new AbortRun();
     }
 
-    /// What a level of records says at its end: every template short of its minimum match count,
-    /// as [#report] says it, and then, in a strict level, the records no template took, said once
-    /// for the level as unmatched content is, unless a minimum-match error already said what was
-    /// wrong.
-    ///
-    /// @param untaken      how many records no template took, counted only in a strict level
-    /// @param firstUntaken the first such record, counted from 1
-    private void reportRecords(final CompiledTemplate[] templates,
-                               final int[] counts,
-                               final boolean[] allowed,
-                               final boolean ignoreErrors,
-                               final int untaken,
-                               final int firstUntaken,
-                               final String mode) {
-        final boolean minMatchFailed = reportMinimums(templates, counts, allowed, Instrument.UNLOCATABLE);
-        if (!minMatchFailed && !ignoreErrors && untaken > 0) {
-            messages.add(new Message(Severity.ERROR, untaken == 1
-                    ? "No template in " + Template.modeName(mode, false) + " took record " + firstUntaken
-                    : "No template in " + Template.modeName(mode, false) + " took " + untaken
-                      + " records, the first of them record "
-                      + firstUntaken));
-        }
-    }
-
     /// Where a record lies in the array the reading is over: a reader counts from the stream's start,
     /// and a stream's offsets may pass 2 GiB (design 50 step 3a), where no array reaches.
     ///
@@ -1533,22 +1490,15 @@ final class Level {
                            final int depth) {
         final Template template = candidate.template();
         final TypedValue content = image(match);
-        final long frameId = openFrame(depth, content);
+        final long frameId = trace.openFrame(depth, content);
         final int contentOffset = locateBase == Instrument.UNLOCATABLE
                 ? Instrument.NOT_A_SLICE
-                : contentOffset(depth, content, inputOffset);
+                : trace.contentOffset(depth, content, inputOffset);
         // A record's length as the trace counts it, which no record a level offers reaches
         final int length = records.start() == Records.NOWHERE
                 ? 0
                 : (int) Math.min(Integer.MAX_VALUE, records.end() - records.start());
-        instrument.onMatch(frameId, parentFrame(depth), template.id(), template.name(), inputOffset,
-                length, contentOffset, contentLength(content), matchCount, depth);
-        if (traced) {
-            if (contentOffset == Instrument.NOT_A_SLICE) {
-                instrument.onMatchContent(frameId, contentBytes(content));
-            }
-            reportGroups(candidate, match, matchCount, frameId, content);
-        }
+        trace.matched(frameId, depth, candidate, match, matchCount, inputOffset, length, contentOffset, content);
         enter(candidate);
         if (traced) {
             body.reportDeclared(candidate, frameId);
@@ -1559,10 +1509,10 @@ final class Level {
             body.body(candidate.body(), match, matchCount, content, out,
                     locateBase, ignoreErrors, depth);
         } else {
-            final long outer = currentFrame;
+            final long outer = trace.currentFrame();
             // Its body's messages are placed by its frame, not by an eater it runs within
             final long outerPlace = messages.about(Instrument.UNLOCATABLE);
-            currentFrame = frameId;
+            trace.runIn(frameId);
             if (traced) {
                 body.watchedBody(candidate.body(), match, matchCount, content, out,
                         locateBase, ignoreErrors, depth, frameId);
@@ -1570,7 +1520,7 @@ final class Level {
                 body.body(candidate.body(), match, matchCount, content, out,
                         locateBase, ignoreErrors, depth);
             }
-            currentFrame = outer;
+            trace.runIn(outer);
             messages.about(outerPlace);
         }
         exit(candidate);
@@ -1629,93 +1579,6 @@ final class Level {
         return false;
     }
 
-    /// What a level says at its end: every template short of its minimum match count, and then
-    /// content no pass could match, reported once for the level — unless a minimum-match error
-    /// already explained the same failure. Stroom's own record fixes both halves of this rule:
-    /// 005's fully-unmatched line is reported even though nothing matched, and 014's is not,
-    /// because its three minMatch errors already said what was wrong. A template the parent's count
-    /// kept from being tried, `allowed` false, has no minimum to fall short of. A template short of its
-    /// minimum is said to be where the content it was handed begins, `begun`, and the unmatched
-    /// content where it begins, `at`, in the input (design 53 W3).
-    private void report(final CompiledTemplate[] templates,
-                        final int[] counts,
-                        final boolean[] allowed,
-                        final boolean ignoreErrors,
-                        final byte[] data,
-                        final int from,
-                        final int to,
-                        final long begun,
-                        final long at) {
-        if (!reportMinimums(templates, counts, allowed, begun) && !ignoreErrors && hasContent(data, from, to)) {
-            unmatched(preview(data, from, to), at);
-        }
-    }
-
-    /// Every template short of its minimum match count, said where the content it was handed
-    /// begins.
-    ///
-    /// @return whether any was
-    private boolean reportMinimums(final CompiledTemplate[] templates,
-                                   final int[] counts,
-                                   final boolean[] allowed,
-                                   final long begun) {
-        boolean minMatchFailed = false;
-        for (int i = 0; i < templates.length; i++) {
-            final Template template = templates[i].template();
-            final int minMatch = template.matchLimits().minMatch();
-            if (minMatch > 0 && counts[i] < minMatch && (allowed == null || allowed[i])) {
-                minMatchFailed = true;
-                messages.add(new Message(Severity.ERROR,
-                        "Expression '" + template.name()
-                        + "' did not match the required number of times (match count: "
-                        + counts[i] + ")"), begun);
-            }
-        }
-        return minMatchFailed;
-    }
-
-    /// The level's content no pass could match, said where it begins.
-    private void unmatched(final String preview, final long at) {
-        messages.add(new Message(Severity.ERROR,
-                "Expressions failed to match all of the content. Unmatched: [" + preview + "]"), at);
-    }
-
-    /// What a stream level says at its end: as [#report] says it, but of the rest of the input,
-    /// not the window. The unmatched content is the input from the window's front to its end,
-    /// as a run over the input whole sees it: it is read on past the window, keeping no more of
-    /// it than the preview shows, until both something not whitespace has been seen and the
-    /// preview's bytes are held, or the input ends (design 54 §1). Nothing reads the input after this.
-    private void reportStream(final CompiledTemplate[] templates,
-                              final int[] counts,
-                              final boolean[] allowed,
-                              final boolean ignoreErrors,
-                              final InputWindow window,
-                              final long begun,
-                              final long at) {
-        if (reportMinimums(templates, counts, allowed, begun) || ignoreErrors) {
-            return;
-        }
-        // The preview's bytes, and one more to say whether there were more than it shows
-        final byte[] head = new byte[PREVIEW + 1];
-        int held = 0;
-        boolean content = false;
-        while (!window.isEmpty() || window.refill()) {
-            final int from = window.start();
-            final int to = window.filled();
-            content = content || hasContent(window.bytes(), from, to);
-            final int taken = Math.min(head.length - held, to - from);
-            System.arraycopy(window.bytes(), from, head, held, taken);
-            held += taken;
-            if (content && held == head.length) {
-                break;
-            }
-            window.consume(to - from);
-        }
-        if (content) {
-            unmatched(preview(head, 0, held), at);
-        }
-    }
-
     /// The content a match hands its body: a delimiter template's is the field, group 1, and
     /// every other template's is the whole match, group 0 — the group that carries the
     /// delimiter too, which is why a delimiter's group 0 is not it. Which group that is was
@@ -1736,17 +1599,11 @@ final class Level {
                          final int depth) {
         final Template template = candidate.template();
         final TypedValue content = content(candidate, match);
-        final long frameId = openFrame(depth, content);
+        final long frameId = trace.openFrame(depth, content);
         final long inputOffset = locate(locateBase, match.matchStart());
-        final int contentOffset = contentOffset(depth, content, inputOffset);
-        instrument.onMatch(frameId, parentFrame(depth), template.id(), template.name(), inputOffset,
-                match.advance() - match.matchStart(), contentOffset, contentLength(content), matchCount, depth);
-        if (traced) {
-            if (contentOffset == Instrument.NOT_A_SLICE) {
-                instrument.onMatchContent(frameId, contentBytes(content));
-            }
-            reportGroups(candidate, match, matchCount, frameId, content);
-        }
+        final int contentOffset = trace.contentOffset(depth, content, inputOffset);
+        trace.matched(frameId, depth, candidate, match, matchCount, inputOffset,
+                match.advance() - match.matchStart(), contentOffset, content);
         // Declared before the captures bind, so a template capturing a name it declares — a
         // recursive walk keeping each level's own — binds this execution's, not the outer one's.
         enter(candidate);
@@ -1759,10 +1616,10 @@ final class Level {
             body.body(candidate.body(), match, matchCount, content, out,
                     locateBase, ignoreErrors, depth);
         } else {
-            final long outer = currentFrame;
+            final long outer = trace.currentFrame();
             // Its body's messages are placed by its frame, not by an eater it runs within
             final long outerPlace = messages.about(Instrument.UNLOCATABLE);
-            currentFrame = frameId;
+            trace.runIn(frameId);
             if (traced) {
                 body.watchedBody(candidate.body(), match, matchCount, content, out,
                         locateBase, ignoreErrors, depth, frameId);
@@ -1770,7 +1627,7 @@ final class Level {
                 body.body(candidate.body(), match, matchCount, content, out,
                         locateBase, ignoreErrors, depth);
             }
-            currentFrame = outer;
+            trace.runIn(outer);
             messages.about(outerPlace);
         }
         exit(candidate);
@@ -1794,130 +1651,6 @@ final class Level {
         final TypedValue content = match.group(0);
         bindCaptures(document, match, 1, Instrument.ROOT_FRAME, content);
         body.body(document.body(), match, 1, content, out, 0L, ignoreErrors, ABOVE_THE_ROOT);
-    }
-
-    // -----------------------------------------------------------------------------------
-    // The frame tree the instrument sees (design 18 §7). All of it is bookkeeping in arrays
-    // indexed by depth: nothing allocates per match, and a run nobody watches pays the array
-    // writes and no more.
-    // -----------------------------------------------------------------------------------
-
-    private void enterLevel(final int depth, final long inputBase) {
-        if (depth >= levelLocatable.length) {
-            final int size = Math.max(depth + 1, levelLocatable.length * 2);
-            levelLocatable = Arrays.copyOf(levelLocatable, size);
-            frameAt = Arrays.copyOf(frameAt, size);
-            frameContentStart = Arrays.copyOf(frameContentStart, size);
-        }
-        levelLocatable[depth] = inputBase < Instrument.UNLOCATABLE;
-    }
-
-    /// The innermost frame whose body is running, for a watched run's messages; the document otherwise.
-    private long currentFrame = Instrument.ROOT_FRAME;
-
-    long currentFrame() {
-        return currentFrame;
-    }
-
-    private long openFrame(final int depth, final TypedValue content) {
-        final long frameId = ++nextFrame;
-        frameAt[depth] = frameId;
-        frameContentStart[depth] = content instanceof final TypedValue.Bytes bytes
-                ? bytes.readOffset()
-                : Instrument.NOT_A_SLICE;
-        return frameId;
-    }
-
-    private long parentFrame(final int depth) {
-        return depth == 0
-                ? Instrument.ROOT_FRAME
-                : frameAt[depth - 1];
-    }
-
-    /// Where a frame's content starts in its parent's, or [Instrument#NOT_A_SLICE].
-    ///
-    /// At depth zero the parent is the document, whose content is the input, and the root's
-    /// groups are copies (design 37 §5) that carry no offset of their own: the content is placed
-    /// where the match begins, which is where every kind's content begins. Deeper, a level runs
-    /// over its parent's content array and its groups are slices of it, so the content's offset
-    /// in that array is its offset in the parent's content, and a level dispatched on a group is
-    /// placed in the input where the group lies (`Body.childBase`), or not at all where the
-    /// group is a copy with nowhere to lie. A level whose bytes came from a variable is no slice
-    /// of anything the parent frame holds.
-    private int contentOffset(final int depth, final TypedValue content, final long inputOffset) {
-        if (!levelLocatable[depth] || !(content instanceof final TypedValue.Bytes bytes)) {
-            return Instrument.NOT_A_SLICE;
-        }
-        if (depth == 0) {
-            return inDocument(inputOffset);
-        }
-        final int parentStart = frameContentStart[depth - 1];
-        return parentStart == Instrument.NOT_A_SLICE
-                ? Instrument.NOT_A_SLICE
-                : bytes.readOffset() - parentStart;
-    }
-
-    /// An input offset as an offset into the document frame's content, which is the input.
-    private static int inDocument(final long inputOffset) {
-        return inputOffset >= Instrument.UNLOCATABLE || inputOffset > Integer.MAX_VALUE
-                ? Instrument.NOT_A_SLICE
-                : (int) inputOffset;
-    }
-
-    private static int contentLength(final TypedValue content) {
-        return content instanceof final TypedValue.Bytes bytes
-                ? bytes.readLength()
-                : content.asUtf8().length;
-    }
-
-    private static byte[] contentBytes(final TypedValue content) {
-        if (content instanceof final TypedValue.Bytes bytes) {
-            return Arrays.copyOfRange(bytes.readArray(), bytes.readOffset(), bytes.readOffset() + bytes.readLength());
-        }
-        return content.asUtf8();
-    }
-
-    /// An attempt at an index into the level's array, reported with its place in the parent's content.
-    private void attempted(final int depth,
-                           final String templateId,
-                           final long timing,
-                           final boolean matched,
-                           final long inputOffset,
-                           final int index) {
-        int contentOffset = Instrument.NOT_A_SLICE;
-        if (index != Instrument.NOT_A_SLICE && levelLocatable[depth]) {
-            if (depth == 0) {
-                contentOffset = inDocument(inputOffset);
-            } else if (frameContentStart[depth - 1] != Instrument.NOT_A_SLICE) {
-                contentOffset = index - frameContentStart[depth - 1];
-            }
-        }
-        attempts.stopTiming(parentFrame(depth), templateId, timing, matched, inputOffset, contentOffset);
-    }
-
-    /// True if a region holds anything but whitespace. Blank remainders are not worth a message,
-    /// here or where an apply reaches its depth limit.
-    ///
-    /// @param data the bytes
-    /// @param from where the region starts
-    /// @param to   where it ends, exclusive
-    /// @return whether any byte in it is not whitespace
-    static boolean hasContent(final byte[] data, final int from, final int to) {
-        for (int i = from; i < to; i++) {
-            final byte b = data[i];
-            if (b != ' ' && b != '\t' && b != '\n' && b != '\r' && b != '\f' && b != 0x0B) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// The start of a region, as text fit for a message: newlines escaped, capped at
-    /// [#PREVIEW] bytes.
-    private String preview(final byte[] data, final int from, final int to) {
-        final int length = Math.min(PREVIEW, to - from);
-        return encoding.decode(data, from, length).replace("\n", "\\n")
-               + (to - from > PREVIEW ? "...TRUNCATED..." : "");
     }
 
     /// @param source how a group of the data becomes a value: a copy over the window, a slice
@@ -2309,33 +2042,10 @@ final class Level {
         return value;
     }
 
-    /// A watched match's groups, each placed in the frame's content the way a capture is.
-    private void reportGroups(final CompiledTemplate candidate,
-                              final MatchResult match,
-                              final int matchCount,
-                              final long frameId,
-                              final TypedValue content) {
-        final TypedValue[] groups = match.groups();
-        final String[] known = candidate.match().groupNames();
-        final String[] names = new String[groups.length];
-        final int[] offsets = new int[groups.length];
-        final int[] lengths = new int[groups.length];
-        for (int i = 0; i < groups.length; i++) {
-            names[i] = i < known.length
-                    ? known[i]
-                    : null;
-            offsets[i] = placeIn(groups[i], content);
-            lengths[i] = offsets[i] == Instrument.NOT_A_SLICE
-                    ? 0
-                    : ((TypedValue.Bytes) groups[i]).readLength();
-        }
-        instrument.onGroups(frameId, candidate.template().id(), matchCount, names, offsets, lengths);
-    }
-
     /// Where a value lies in a content, or [Instrument#NOT_A_SLICE]: placed when the two are
     /// ranges of one array — a slice's array is the level's, a copy's is its own — and the value
     /// lies within the content.
-    private static int placeIn(final TypedValue value, final TypedValue content) {
+    static int placeIn(final TypedValue value, final TypedValue content) {
         return value instanceof final TypedValue.Bytes bytes
                && content instanceof final TypedValue.Bytes range
                && bytes.readArray() == range.readArray()

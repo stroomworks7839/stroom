@@ -198,7 +198,8 @@ class TestRun {
         final CompiledProject compiled = compile(READ);
         final MessageLog messages = new MessageLog(Instrument.NONE);
         final VarRegistry vars = new VarRegistry(compiled.names());
-        final Level level = new Level(Instrument.NONE, messages, vars, null, compiled.encoding());
+        final Level level = new Level(Instrument.NONE, messages, vars, null, compiled.encoding(),
+                new FrameTrace(Instrument.NONE), new LevelReport(messages, compiled.encoding()));
         final Body body = new Body(compiled, Instrument.NONE, messages, null, compiled.encoding(), vars, level);
         level.runsBodiesWith(body);
 

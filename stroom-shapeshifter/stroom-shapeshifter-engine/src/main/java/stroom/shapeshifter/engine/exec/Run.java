@@ -90,11 +90,13 @@ public final class Run {
         // The level hands a winning match's body to the body, whose apply-templates hands a region
         // back to the level: built in turn, the level told its body once both exist
         final VarRegistry vars = new VarRegistry(compiled.names());
-        this.level = new Level(instrument, messages, vars, functions, encoding);
+        final FrameTrace trace = new FrameTrace(instrument);
+        this.level = new Level(instrument, messages, vars, functions, encoding, trace,
+                new LevelReport(messages, encoding));
         this.body = new Body(compiled, instrument, messages, functions, encoding, vars, level);
         this.level.runsBodiesWith(body);
         this.watched = keepsWindow(instrument, compiled);
-        this.messages.frames(level::currentFrame);
+        this.messages.frames(trace::currentFrame);
     }
 
     /// Run a compiled configuration over a stream, through the window: memory is bounded by the
