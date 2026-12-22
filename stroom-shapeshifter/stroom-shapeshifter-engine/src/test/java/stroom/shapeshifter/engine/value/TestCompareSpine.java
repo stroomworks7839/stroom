@@ -17,12 +17,9 @@
 package stroom.shapeshifter.engine.value;
 
 import stroom.shapeshifter.config.Cast;
-import stroom.shapeshifter.config.Condition;
-import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.MatchResult;
 
 import org.junit.jupiter.api.Test;
 
@@ -145,83 +142,6 @@ class TestCompareSpine {
     void numberCastKeepsLongRangeIntegersWhole() {
         assertThat(Comparisons.cast(TypedValue.of("9007199254740993"), Cast.NUMBER))
                 .isEqualTo(new TypedValue.Integer(9007199254740993L));
-    }
-
-    // -----------------------------------------------------------------------------------
-    // The aliases, asserted at the reader
-    // -----------------------------------------------------------------------------------
-
-    private static Condition readTest(final String conditionJson) {
-        final Project project = ProjectReader.read("""
-                {"name": "t", "version": 4,
-                 "templates": [{"id": "00000000-0000-0000-0000-000000000001", "name": "t",
-                   "match": {"regex": {"pattern": "x"}}, "conditions": {"test": %s}, "body": []}]}
-                """.formatted(conditionJson));
-        return project.templates().getFirst().conditions().test();
-    }
-
-    // -----------------------------------------------------------------------------------
-    // Absence. The old evaluator read an absent side as the empty string; the strict rule says
-    // absent never compares, and since the legacy aliases went there is only the strict rule.
-    // -----------------------------------------------------------------------------------
-
-    /// Evaluate a condition as a template's conditions' test, with no match and no variables so that
-    /// every reference is absent.
-    ///
-    /// It compiles a whole configuration to get there, rather than calling a compiler pass,
-    /// because the passes are the compiler's business and only `Compiler` is its face
-    /// (2026-09-10, when the compiled vocabulary moved to `graph` and the passes stopped
-    /// being reachable from outside).
-    ///
-    /// The document template declares and writes the name these conditions read, because the
-    /// compiler rightly refuses a configuration that reads a name nothing writes, and conditions may read an
-    /// ancestor's variable but not their own template's captures, declarations or parameters.
-    /// Neither binds it here: no run has written it and the registry is empty, so it still resolves
-    /// to nothing, which is the absence every case here is about.
-    private static boolean evaluate(final Condition condition) {
-        final stroom.shapeshifter.config.Template conditional =
-                new stroom.shapeshifter.config.Template(
-                        java.util.UUID.randomUUID().toString(), "conditional", "doc", false,
-                        java.util.List.of(),
-                        java.util.List.of(),
-                        new stroom.shapeshifter.config.MatchExpression.Regex(".*", null, 0),
-                        new stroom.shapeshifter.config.Conditions(java.util.List.of(), condition),
-                        new stroom.shapeshifter.config.Template.MatchLimits(0, -1, null),
-                        java.util.List.of(),
-                        java.util.List.of(), null, false);
-        final stroom.shapeshifter.config.Project project =
-                new stroom.shapeshifter.config.Project("t", 5,
-                        stroom.shapeshifter.config.Project.SourceConfig.defaults(),
-                        java.util.List.of(conditional, new stroom.shapeshifter.config.Template(
-                                java.util.UUID.randomUUID().toString(), "document", null, false,
-                                java.util.List.of(),
-                                java.util.List.of(new stroom.shapeshifter.config.Declaration("missing",
-                                        stroom.shapeshifter.config.Declaration.Type.SCALAR)),
-                                new stroom.shapeshifter.config.MatchExpression.Source(), null,
-                                new stroom.shapeshifter.config.Template.MatchLimits(0, -1, null),
-                                java.util.List.of(),
-                                java.util.List.of(new stroom.shapeshifter.config.Instruction.Variable("missing",
-                                        java.util.List.of())),
-                                null, false)), null);
-        final stroom.shapeshifter.engine.graph.CompiledProject compiled =
-                stroom.shapeshifter.engine.Shapeshifter.compile(project);
-        return stroom.shapeshifter.engine.exec.ConditionEvaluator.evaluate(
-                compiled.templates()[0].conditions().test(),
-                MatchResult.empty(), 1,
-                new stroom.shapeshifter.engine.exec.VarRegistry(compiled.names()));
-    }
-
-    private static final String MISSING_REF =
-            "{\"parts\": [{\"capture\": {\"var-id\": \"missing\", \"group\": 0}}]}";
-
-
-
-
-    @Test
-    void theNewSpellingsKeepTheStrictRuleOnAbsence() {
-        final Condition condition = readTest(
-                "{\"ne\": {\"left\": {\"ref\": " + MISSING_REF + "}, \"right\": {\"value\": \"x\"}}}");
-        assertThat(evaluate(condition)).isFalse();
     }
 
     // -----------------------------------------------------------------------------------

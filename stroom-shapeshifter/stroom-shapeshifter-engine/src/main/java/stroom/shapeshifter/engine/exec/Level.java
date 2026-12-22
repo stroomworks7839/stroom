@@ -99,10 +99,13 @@ final class Level {
     private final MessageLog messages;
     private final VarRegistry vars;
     private final FunctionRuntime functions;
-    private final Body body;
+    /// The body interpreter a winning match's body is handed to, told once by the run
+    /// ([#runsBodiesWith]), which builds the two and closes the cycle between them.
+    private Body body;
 
-    /// The run's encoding in force, taken on every entry; the same value throughout a run.
-    private Encoding encoding;
+    /// The run's encoding in force (design 32), which the level decodes previews with and resolves
+    /// each template's effective encoding against: the tag on every group it matches.
+    private final Encoding encoding;
 
     /// Whether the last match sequence had a part short of bytes, or a pattern part whose
     /// matcher hit the end; see [#ranOut].
@@ -125,7 +128,7 @@ final class Level {
           final MessageLog messages,
           final VarRegistry vars,
           final FunctionRuntime functions,
-          final Body body) {
+          final Encoding encoding) {
         this.instrument = instrument;
         this.attempts = instrument.reportsAttempts()
                 ? instrument
@@ -134,6 +137,17 @@ final class Level {
         this.messages = messages;
         this.vars = vars;
         this.functions = functions;
+        this.encoding = encoding;
+    }
+
+    /// Tell the level the body interpreter it hands a winning match's body to: the run's, built
+    /// after the level, which it is handed in turn. Told once, before the run starts.
+    ///
+    /// @param body the run's body interpreter
+    void runsBodiesWith(final Body body) {
+        if (this.body != null) {
+            throw new IllegalStateException("The level already runs its bodies with another body");
+        }
         this.body = body;
     }
 
@@ -154,9 +168,6 @@ final class Level {
     ///
     /// @param ignoreErrors the level's gate, from the directive that dispatched it — DS3's group
     ///                     flag — or from the source configuration at the root
-    /// @param encoding     the run's encoding in force, which the level decodes previews with and
-    ///                     resolves each template's effective encoding against — the tag on every
-    ///                     group it matches; the same value on every nested dispatch of a run
     /// @param value        the value the content is, which a value template takes whole where it is a
     ///                     plain value of its kind (design 51 M19), the bytes selected among them, a
     ///                     group of the input included; null at the root, whose content is the
@@ -170,7 +181,6 @@ final class Level {
                   final boolean ignoreErrors,
                   final int depth,
                   final Dispatch dispatch,
-                  final Encoding encoding,
                   final ByteSource source,
                   final TypedValue value) {
         final long outer = vars.frames().enterLevel();
@@ -179,8 +189,7 @@ final class Level {
         // parent's count, not this level's last
         final long parentMatch = vars.frames().savedMatch();
         try {
-            dispatchLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth, dispatch, encoding, source,
-                    value);
+            dispatchLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth, dispatch, source, value);
         } catch (final MatchLimitException e) {
             throw outOfSteps(templates[0].template().mode(), e);
         } finally {
@@ -199,10 +208,8 @@ final class Level {
                                final boolean ignoreErrors,
                                final int depth,
                                final Dispatch dispatch,
-                               final Encoding encoding,
                                final ByteSource source,
                                final TypedValue value) {
-        this.encoding = encoding;
         enterLevel(depth, inputBase);
         if (dispatch == Dispatch.CLASSIFY) {
             classify(templates, data, from, to, out, inputBase, ignoreErrors, depth, source, value);
@@ -421,26 +428,22 @@ final class Level {
     /// two into one shared method cost 4 to 5% on the regex_lines and ausearch rows (design 27,
     /// phase 3 gate), so the duplication is the gate's decision, not an oversight.
     ///
-    /// @param window   the input window, opened and its byte-order mark already applied by the run
-    /// @param encoding the run's encoding in force, as for [#dispatch]
-    /// @param depth    the level's depth: the root's 0, a stream's handed on deeper (design 50 0c)
-    /// @param placed   whether the window's offsets are the input's, as the root's are; a stream's
-    ///                 handed on are its own, and its frames are not placed
+    /// @param window the input window, opened and its byte-order mark already applied by the run;
+    ///               it says whether its offsets are the input's ([InputWindow#place()])
+    /// @param depth  the level's depth: the root's 0, a stream's handed on deeper (design 50 0c)
     void stream(final CompiledTemplate[] templates,
                 final InputWindow window,
                 final Output out,
                 final boolean ignoreErrors,
                 final Dispatch dispatch,
-                final Encoding encoding,
-                final int depth,
-                final boolean placed) {
+                final int depth) {
         final long outer = vars.frames().enterLevel();
         // The parent's match, which the level's matches count over, put back as it leaves: what
         // the parent's body reads after it, conditions of a later dispatch among them, is the
         // parent's count, not this level's last
         final long parentMatch = vars.frames().savedMatch();
         try {
-            streamLevel(templates, window, out, ignoreErrors, dispatch, encoding, depth, placed);
+            streamLevel(templates, window, out, ignoreErrors, dispatch, depth);
         } catch (final MatchLimitException e) {
             throw outOfSteps(templates[0].template().mode(), e);
         } finally {
@@ -465,19 +468,16 @@ final class Level {
                              final Output out,
                              final boolean ignoreErrors,
                              final Dispatch dispatch,
-                             final Encoding encoding,
-                             final int depth,
-                             final boolean placed) {
-        this.encoding = encoding;
+                             final int depth) {
         if (dispatch == Dispatch.LAX) {
-            laxStream(templates, window, out, ignoreErrors, depth, placed);
+            laxStream(templates, window, out, ignoreErrors, depth);
             return;
         }
 
         final int[] counts = new int[templates.length];
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
-        final long begun = placed ? window.consumed() : Instrument.UNLOCATABLE;
+        final long begun = window.place();
         enterLevel(depth, begun);
         final TookNothing nothing = new TookNothing(templates);
 
@@ -519,7 +519,7 @@ final class Level {
                 final boolean reachedEnd = attempt != null && start + attempt.advance() == filled;
                 final boolean attemptRanOut = reachedEnd || ranOut(candidate);
                 if (attempt != null && attempt.advance() == 0) {
-                    nothing.note(i, placed ? window.offsetOf(start) : Instrument.UNLOCATABLE);
+                    nothing.note(i, window.place());
                     attempt = null;
                 }
                 if (attempt != null && conditions != null && !conditions.early()
@@ -531,8 +531,7 @@ final class Level {
                 if (attemptRanOut && ranOut < 0) {
                     ranOut = i;
                 }
-                attempted(depth, candidate.template().id(), timing, attempt != null,
-                        placed ? window.offsetOf(start) : Instrument.UNLOCATABLE, start);
+                attempted(depth, candidate.template().id(), timing, attempt != null, window.place(), start);
                 if (attempt == null) {
                     continue;
                 }
@@ -552,14 +551,10 @@ final class Level {
             // window's end decided, a winner's or a loser's, may go otherwise given more input,
             // so it is provisional until the window holds the input's end. Then it is retried
             // against more; a window that cannot grow holds a record larger than itself.
-            if (ranOut >= 0) {
-                if (window.canGrow()) {
-                    // What the pass found to take nothing is said, if at all, when it is asked again
-                    nothing.drop();
-                    window.refill();
-                    continue;
-                }
-                tooLargeUnlessEnded(templates[ranOut], window, placed);
+            if (ranOut >= 0 && refilled(templates[ranOut], window)) {
+                // What the pass found to take nothing is said, if at all, when it is asked again
+                nothing.drop();
+                continue;
             }
             nothing.say(messages);
 
@@ -572,41 +567,43 @@ final class Level {
             final Template template = candidate.template();
 
             if (candidate.consume()) {
-                skipped(template, match, window.bytes(), start, placed ? window.consumed() : Instrument.UNLOCATABLE,
-                        ignoreErrors);
-                processEater(candidate, match, out, placed ? window.consumed() : Instrument.UNLOCATABLE,
-                        ignoreErrors, depth);
+                skipped(template, match, window.bytes(), start, window.place(), ignoreErrors);
+                processEater(candidate, match, out, window.place(), ignoreErrors, depth);
                 window.consume(match.advance());
                 continue;
             }
 
             counts[winner]++;
-            processMatch(candidate, match, counts[winner], window.bytes(), start,
-                    placed ? window.consumed() : Instrument.UNLOCATABLE, out, ignoreErrors, depth, true);
+            processMatch(candidate, match, counts[winner], window.bytes(), start, window.place(), out, ignoreErrors,
+                    depth, true);
             window.consume(match.advance());
         }
 
-        reportStream(templates, counts, allowed, ignoreErrors, window, begun,
-                placed ? window.consumed() : Instrument.UNLOCATABLE);
+        reportStream(templates, counts, allowed, ignoreErrors, window, begun, window.place());
     }
 
-    // A pass's outcome needs more than a window that cannot grow: FATAL where input remains, whatever
-    // ignore-errors says. The window is full, with nothing to compact away, or holds the input's end; the
-    // probe byte settles which, since the window can fill exactly to its capacity without seeing the end,
-    // and costs nothing once the end is seen. If input remains, nothing correct can follow, as the next
-    // window would begin inside the record; ignore-errors is for skipping past something, not for having
-    // nowhere to go (design 23 §5.1, design 54 Q5).
-    private void tooLargeUnlessEnded(final CompiledTemplate decided, final InputWindow window, final boolean placed) {
+    // A pass the window's end decided: refilled, to be judged again against more, where the window can
+    // grow (design 54 §5.2); else the window is full, with nothing to compact away, or holds the input's
+    // end, and the pass stands. The probe byte settles which, since the window can fill exactly to its
+    // capacity without seeing the end, and costs nothing once the end is seen. Where input remains the
+    // record is larger than the window: FATAL, whatever ignore-errors says, since the next window would
+    // begin inside the record; ignore-errors is for skipping past something, not for having nowhere to go
+    // (design 23 §5.1, design 54 Q5).
+    private boolean refilled(final CompiledTemplate decided, final InputWindow window) {
+        if (window.canGrow()) {
+            window.refill();
+            return true;
+        }
         if (window.probeExhausted()) {
-            return;
+            return false;
         }
         messages.add(new Message(Severity.FATAL,
                 "Template '" + decided.template().name() + "' needs more than the "
-                + "buffer holds to decide its match, with " + (placed
+                + "buffer holds to decide its match, with " + (window.placed()
                         ? "input"
                         : "the stream handed to it") + " still unread: the record is "
                 + "larger than source buffer-size (currently " + window.capacity()
-                + "). Increase buffer-size."), placed ? window.consumed() : Instrument.UNLOCATABLE);
+                + "). Increase buffer-size."), window.place());
         throw new AbortRun();
     }
 
@@ -648,12 +645,11 @@ final class Level {
                            final InputWindow window,
                            final Output out,
                            final boolean ignoreErrors,
-                           final int depth,
-                           final boolean placed) {
+                           final int depth) {
         final int[] counts = new int[templates.length];
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
-        final long begun = placed ? window.consumed() : Instrument.UNLOCATABLE;
+        final long begun = window.place();
         enterLevel(depth, begun);
         final LaxPass pass = new LaxPass(new TookNothing(templates));
         while (!window.isEmpty() || window.belowHalf()) {
@@ -665,19 +661,15 @@ final class Level {
                 }
             }
             final int start = window.start();
-            final long locateBase = placed ? window.consumed() : Instrument.UNLOCATABLE;
+            final long locateBase = window.place();
             final MatchResult match = laxMatch(templates, allowed, counts, pass, window.bytes(), start,
                     window.filled(), window.source(), null, parentMatch, out, depth, locateBase,
                     !window.ended(), window.canGrow());
-            if (pass.decided >= 0) {
-                if (window.canGrow()) {
-                    // Nothing to forget: what the pass noted at the cursor it notes again when asked
-                    // again, as it returned once the window's end decided a template, before any after
-                    // it; what its searches found is noted only once a pass stands (foundNothing)
-                    window.refill();
-                    continue;
-                }
-                tooLargeUnlessEnded(templates[pass.decided], window, placed);
+            if (pass.decided >= 0 && refilled(templates[pass.decided], window)) {
+                // Nothing to forget: what the pass noted at the cursor it notes again when asked
+                // again, as it returned once the window's end decided a template, before any after
+                // it; what its searches found is noted only once a pass stands (foundNothing)
+                continue;
             }
             foundNothing(pass, match, start);
             if (match == null) {
@@ -687,8 +679,7 @@ final class Level {
             window.consume(takeLax(templates, pass.winner, counts, match, window.bytes(), start, locateBase,
                     out, ignoreErrors, depth));
         }
-        reportStream(templates, counts, allowed, ignoreErrors, window, begun,
-                placed ? window.consumed() : Instrument.UNLOCATABLE);
+        reportStream(templates, counts, allowed, ignoreErrors, window, begun, window.place());
     }
 
     /// One lax pass (design 54 Q2): the match that starts earliest wins, a tie to the template listed
@@ -1177,7 +1168,6 @@ final class Level {
     /// @param depth        the level's depth
     /// @param dispatch     the mode's strategy: strict, lax or classify, the compile having refused
     ///                     the others
-    /// @param encoding     the run's encoding in force, as for [#dispatch]
     /// @param mode         the mode, or null for the default one, which a message names
     void offer(final CompiledTemplate[] templates,
                final RecordLevel level,
@@ -1189,7 +1179,6 @@ final class Level {
                final boolean ignoreErrors,
                final int depth,
                final Dispatch dispatch,
-               final Encoding encoding,
                final String mode) {
         final long outer = vars.frames().enterLevel();
         // The parent's match, which the level's matches count over, put back as it leaves: what
@@ -1197,8 +1186,7 @@ final class Level {
         // parent's count, not this level's last
         final long parentMatch = vars.frames().savedMatch();
         try {
-            offerLevel(templates, level, records, data, from, out, inputBase, ignoreErrors, depth, dispatch, encoding,
-                    mode);
+            offerLevel(templates, level, records, data, from, out, inputBase, ignoreErrors, depth, dispatch, mode);
         } catch (final MatchLimitException e) {
             throw outOfSteps(mode, e);
         } finally {
@@ -1218,9 +1206,7 @@ final class Level {
                             final boolean ignoreErrors,
                             final int depth,
                             final Dispatch dispatch,
-                            final Encoding encoding,
                             final String mode) {
-        this.encoding = encoding;
         enterLevel(depth, inputBase);
         final int[] counts = new int[templates.length];
         final int[][] indexes = level.indexes();

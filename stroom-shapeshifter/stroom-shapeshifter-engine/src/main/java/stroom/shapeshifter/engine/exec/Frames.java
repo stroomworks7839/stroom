@@ -45,10 +45,10 @@ import java.util.Arrays;
 /// **Values are made on the read, not on the write.** A frame keeps a `long` and
 /// remembers the [TypedValue] it was last asked for. A configuration that never reads
 /// `matchCount()` never builds one.
-public final class Frames {
+final class Frames {
 
     /// What [#savedMatch] returns where no level has counted a match yet.
-    public static final long NO_MATCH = -1;
+    static final long NO_MATCH = -1;
 
     /// Whether any level has counted a match yet; before that the match frame is absent.
     private boolean matched;
@@ -76,7 +76,7 @@ public final class Frames {
     /// consistent. The match frame is **not** a stack: a nested level overwrites its parent's
     /// count, and the level puts it back as it leaves, with [#savedMatch()] and
     /// [#restoreMatch(long)].
-    public void match(final long count) {
+    void match(final long count) {
         matched = true;
         matchCount = count;
         matchCountValue = null;
@@ -88,14 +88,14 @@ public final class Frames {
     /// nested levels overwrite (design 50 Q-P6).
     ///
     /// @return the count, or [#NO_MATCH] where no level has counted a match yet
-    public long savedMatch() {
+    long savedMatch() {
         return matched ? matchCount : NO_MATCH;
     }
 
     /// Put back a match frame [#savedMatch] returned.
     ///
     /// @param saved what [#savedMatch] returned
-    public void restoreMatch(final long saved) {
+    void restoreMatch(final long saved) {
         if (saved == NO_MATCH) {
             matched = false;
             matchCountValue = null;
@@ -109,7 +109,7 @@ public final class Frames {
     /// level has counted nothing yet.
     ///
     /// @return what [#leaveLevel] puts back on the way out
-    public long enterLevel() {
+    long enterLevel() {
         final long outer = parentPlace;
         parentPlace = place;
         place = 0;
@@ -119,13 +119,13 @@ public final class Frames {
     /// Leave a level, putting back where its parent's level stood.
     ///
     /// @param outer what [#enterLevel] returned
-    public void leaveLevel(final long outer) {
+    void leaveLevel(final long outer) {
         place = parentPlace;
         parentPlace = outer;
     }
 
     /// Count a match the level running made, whichever of its templates made it.
-    public void place() {
+    void place() {
         place++;
     }
 
@@ -134,12 +134,12 @@ public final class Frames {
     /// offered at; 1 at the top level.
     ///
     /// @return the parent's place
-    public long parentPlace() {
+    long parentPlace() {
         return parentPlace;
     }
 
     /// Open an iteration frame, inheriting the enclosing one's position and last.
-    public void pushIteration() {
+    void pushIteration() {
         if (iterationDepth == iterations.length) {
             iterations = Arrays.copyOf(iterations, iterations.length * 2);
         }
@@ -153,12 +153,12 @@ public final class Frames {
     }
 
     /// Close the innermost iteration frame.
-    public void popIteration() {
+    void popIteration() {
         iterationDepth--;
     }
 
     /// The entry this iteration is on, as a list index (design/16 §4.3).
-    public void index(final long index) {
+    void index(final long index) {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.index = index;
         frame.hasIndex = true;
@@ -166,7 +166,7 @@ public final class Frames {
     }
 
     /// The 1-based position this iteration is at, which follows any ordering.
-    public void position(final long position) {
+    void position(final long position) {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.position = position;
         frame.hasPosition = true;
@@ -174,7 +174,7 @@ public final class Frames {
     }
 
     /// How many entries the iteration will run, known before the first body does.
-    public void last(final long last) {
+    void last(final long last) {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.last = last;
         frame.hasLast = true;
@@ -184,14 +184,14 @@ public final class Frames {
     /// That how many entries the iteration will run is not known before the first body does, as
     /// in a walk of a reader's events, read as they stream (design 51 step 4f): `last()` is absent
     /// in it, not the enclosing walk's.
-    public void noLast() {
+    void noLast() {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.hasLast = false;
         frame.lastValue = null;
     }
 
     /// Open a group frame. Its key and size are absent until the group sets them.
-    public void pushGroup() {
+    void pushGroup() {
         if (groupDepth == groups.length) {
             groups = Arrays.copyOf(groups, groups.length * 2);
         }
@@ -208,22 +208,22 @@ public final class Frames {
     }
 
     /// Close the innermost group frame.
-    public void popGroup() {
+    void popGroup() {
         groupDepth--;
     }
 
     /// The key this group was formed on, or null for the group of entries that had none.
-    public void groupKey(final TypedValue key) {
+    void groupKey(final TypedValue key) {
         groups[groupDepth - 1].key = key;
     }
 
     /// The members of this group, as a list of 1-based positions into what was grouped.
-    public void groupMembers(final TypedValue.List members) {
+    void groupMembers(final TypedValue.List members) {
         groups[groupDepth - 1].members = members;
     }
 
     /// How many members this group has.
-    public void groupSize(final long size) {
+    void groupSize(final long size) {
         final Group frame = groups[groupDepth - 1];
         frame.size = size;
         frame.hasSize = true;
@@ -232,7 +232,7 @@ public final class Frames {
 
     /// What an engine variable currently reads as, or null when its frame is not open — the
     /// absence that `position()` outside a `for-each` has always had.
-    public TypedValue value(final EngineFunction var) {
+    TypedValue value(final EngineFunction var) {
         final Iteration iteration = iterationDepth == 0 ? null : iterations[iterationDepth - 1];
         final Group group = groupDepth == 0 ? null : groups[groupDepth - 1];
         return switch (var) {

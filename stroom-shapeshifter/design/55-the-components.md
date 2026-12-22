@@ -8,7 +8,8 @@ of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and 
 built, Q7's key spelling still to be put to the owner.
 The deferred measurements of the built steps were run on the night of 2026-12-21, on the owner's
 word (§6.12): no step's cost is beyond the box's noise. S8's apparent 2% on the XML reader's
-own row did not survive ten forks the next morning.
+own row did not survive ten forks the next morning. S10, the first hot step, is built (§6.13), its
+inlining probe clean and its benchmark waiting for the owner's word.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -268,8 +269,9 @@ runs what the pattern carries, falls back as above, and reports `hitEnd()`: whet
 answer. The engine asks a pattern for facts (`leadingAnchor()`, `groupNames()`) and never
 reads pattern text.
 
-**A run.** `Run` builds the run's state (the `MessageLog`, the bound functions, and the
-`Body`, which makes the `VarRegistry` and the root `Level`), writes the document template's prologue, hands the input to the root level, writes
+**A run.** `Run` builds the run's state (the `MessageLog`, the bound functions, the
+`VarRegistry`, the root `Level` and the `Body`, the level told its body once both exist, S10),
+writes the document template's prologue, hands the input to the root level, writes
 the tail, and turns each abort or refusal it knows of into the run's last message.
 
 **Levels.** A *level* is the templates of one mode set against one region of content. `Level`
@@ -404,7 +406,7 @@ stands apart.
 | C5 | `pipeline` ⇄ `pipeline.function`. (*Closed by S7, §6.7*) | K6. | structural, small |
 | C6 | The format seam is wider than it says, and its name misleads. (*`function` and root edges closed by S4; the name is Q5, §6.3; renamed `format.api` with S8, §6.8*) | `RecordFormat.SIGNATURE` exposes `function.Signature`; `FormatRegistry.refuseNamesOf(FunctionRegistry)`; `Verbatim.writeTo(OutputSink)` reaches the root. `engine.format` and `format.json` read as siblings and are API and implementation. The rule lives in `TestFormatSeam`'s allow-list, since each format declares `api project(engine)`. | structural |
 | C7 | Regex internals lean on each other by accident. (*closed by S6 and S9, §6.6*) | `NodeTree`, `PikeVm` and both backtrackers return `PlanRunner.NO_MATCH`; `NodeTree` borrows `Nfa.ANCHOR_*`; `Reverse` asks `NfaCompiler.byteSafe`. Public `BytePattern.analyse`/`ambiguities()` return `internal.Analysis.Violation`. K5. | local |
-| C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4, §6.3; `ProjectNotes` untrue and `FilterRun` standing, §6.7; the rest stands*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package. `ValueRecords` implements a `format` interface from `exec`. | local |
+| C8 | Single edges pointing the wrong way. (*`LocationFunction` and `XmlByteSink` closed by S4, §6.3; `ProjectNotes` untrue and `FilterRun` standing, §6.7; the rest stands*) | `Body.variable` names `output.XmlByteSink` (line 1307). `LocationFunction` imports `Instrument` for `UNLOCATABLE`, which `FunctionContext.inputOffset()` documents as its own contract. `ProjectNotes` walks four `graph` node types. `FilterRun` holds a `ShapeshifterReader` (an `XMLReader`) only for its run logic. `Level` ↔ `Body` static helpers (`modeName`, `locate`, `hasContent`). `ConditionEvaluator`, `VarRegistry`, `Frames` are public for one test in another package (*closed by S10, §6.13*). `ValueRecords` implements a `format` interface from `exec`. | local |
 
 ### 4.3 Facts with more than one source
 
@@ -416,7 +418,7 @@ stands apart.
 | C12 | The hit-end fact has three homes in the engine. | The regex's in its matcher; the splitter's in `Level.splitCutShort` (a `boolean[1]`); a sequence's in `Level.partsHitEnd`. `ranOut` reunites them and is right only if read straight after `match`. Sound, but spread over fields 300 lines from their writers. | local |
 | C13 | Compile-time facts computed or spelt twice. (*closed by S5 but for the twice-classified references, §6.5*) | `readsBytes(Accessor.Kind)` in `RefCompiler` and `ReferenceCheck`; `modeName` in `Projections`, `TemplateUses` and `exec.Body`; `BytesParams.of` and `recordModes` each computed twice per compile; references classified once while emitting and again by `ReferenceCheck`. | local |
 | C14 | `exec` reads behaviour from carried model objects. | `Template.ignoreErrors()`, `matchLimits().minMatch()` in `Level`; `ApplyDirective.mode()`, `ignoreErrors()`, `maxDepth()` in `Body`; `project().source().bufferSize()`, `strictValues()`, `maxSequenceEntries()` in `Run` and `Body`. `CompiledTemplate` hoisted the others for this reason (design 29 §3.1). | local |
-| C15 | Run constants travel as parameters. | `encoding` is passed to `dispatch`, `stream`, `offer` and stored in a mutable field each time, though one value for a run. `placed` is a property of a window carried beside it through four methods and nine ternaries. | local |
+| C15 | Run constants travel as parameters. (*Closed by S10, §6.13*) | `encoding` is passed to `dispatch`, `stream`, `offer` and stored in a mutable field each time, though one value for a run. `placed` is a property of a window carried beside it through four methods and eleven ternaries. | local |
 | C15a | *Added by design 58 (K6), and fixed by it 2026-12-20:* `PatternPrint` read a regex leaf's text for a top-level alternation, and was wrong for `\Q(\E\|b`. | The regex library now publishes it from its own parse (`Matchers.isAlternation`); `PatternPrint` asks. | fixed |
 
 ### 4.4 Duplicated loops and code
@@ -589,7 +591,7 @@ steps do not depend on it unless stated.
 | **S7** The pipeline's packages and its one launcher. **Done 2026-12-21** (§6.7) | C5, C22, C28, part of C8, C41 | Packages as §5.3. Extract `PipelineRun` from `ShapeshifterReader`; `FilterRun` and `PreviewRun` use it. `ConfiguredDocument` shared by the two elements (the `@PipelineProperty` setters stay on each, delegating). `ShapeshifterEditorService` behind the resource. `StroomFunctions.all()` as the one list, grouped by what a function needs. Typed service accessors in `Holders`. `ProjectNotes` asks `CompiledProject`. Split `LineIndex` into index, counting and taps. Tidy the build files (each dependency a reason or removed; this needs a build to settle). | Visibility: 26 package-private classes; tests move with their class. Message order in `runInto` is pinned by four tests. `LineIndex.step` runs per input byte: keep `Count`, `step` and the strategies together; visible on the DS3 head-to-head, not the engine rows. | Functional gate; the head-to-head row on the owner's word. |
 | **S8** The readers' shared half. **Cold half done 2026-12-21** (§6.8); `XmlValues` and the passing counters wait with the hot steps | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
-| **S10** `Run` composes; run constants stop travelling | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces nine ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
+| **S10** `Run` composes; run constants stop travelling. **Built 2026-12-22** (§6.13), stages (1) and (2) passed; stage (3) waits for the owner's word | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces eleven ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
 | **S11** Split `Level` | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves: none constructs `Level` or `Body`. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
@@ -1246,6 +1248,64 @@ reading copies, which this row's project (`xml-parse-native.project.json`) does 
 3-round readings of a cost were made this night and none survived more forks; the lesson is
 recorded with the box's notes. S8's hot half (`XmlValues.value`, the passing counters) is still
 unbuilt, and wants its own benchmark when it is.
+
+### 6.13 S10, built (2026-12-22)
+
+**What moved.** `Run` builds the run: the `VarRegistry`, then the `Level` (given the encoding),
+then the `Body` (given the registry and the level), then tells the level its body
+(`Level.runsBodiesWith`, which refuses a second). `Body` no longer builds the level with `this`
+escaping, and `Body.level()` is gone. `Level.encoding` is final: `dispatch`, `stream` and
+`offer` and their inner `dispatchLevel`, `streamLevel` and `offerLevel` no longer take it, nor
+store it on each entry. Every caller passed the run's own (two in `Run`, eight in `Body`, all
+`Run.encoding` or `Body`'s copy of it, which nothing reassigns). `InputWindow` holds `placed`,
+given by its opener (`open` and `watched` the root's, `true`; `handed` the caller's, the same
+`placed(op.locatable(), stream) == 0` the level was handed); `place()` is the live region's
+input offset or `UNLOCATABLE`, and replaces eleven ternaries in `streamLevel`, `laxStream` and
+the too-large message; `placed` leaves `stream`, `streamLevel`, `laxStream` and the message's
+method. Two of the eleven were `offsetOf(start)`, which at those sites, before anything in the
+pass consumes or refills, is `consumed()`: `offsetOf` is gone. The end deciding a pass
+(`refilled`) is one method for the strict and lax loops: refilled to be judged again, the pass
+standing at the input's end, or FATAL. In the strict loop the refill now comes before
+`nothing.drop()`, which touches only the pass's own notes. `ConditionEvaluator`, `VarRegistry`
+and `Frames` are package-private, members too; `TestCompareSpine`'s one absence test is
+`exec.TestConditionEvaluator`.
+
+**Stage (1).** Every method's bytecode compared, HEAD against the change (the script is
+`/home/dev1/bin/method-sizes.sh`): nothing grew on the run path. `streamLevel` 773 to 673,
+`laxStream` 295 to 251, `dispatchLevel` 669 to 663, `offerLevel` 894 to 888, `dispatch`,
+`stream` and `offer` two to four bytes smaller, `Body.apply` 334 to 330 (pinned at 335),
+`applyStream` 355 to 343, `applyRecords` 1,080 to 1,064, `applyHanded` 197 to 193.
+`InputWindow.place()` is 17 bytes, under `MaxInlineSize`. The constructors of `Run` (138 to
+183) and `InputWindow` grew, once a run. `TestMethodSizes` passes unchanged.
+
+**Stage (2), on the owner's word.** `PrintInlining` (`-f 1 -wi 3 -i 2`) on `regex_lines`,
+`ausearch_dispatch` and `win_sec`, HEAD against the change, with HEAD run twice as the control
+(`/home/dev1/bin/s10-probe.sh`, read with `inl-diff.py`). The hot methods' verdicts are
+unchanged: `streamLevel` and `dispatchLevel` compiled on their own as before, `Body.body` and
+`Level.match` not among the differences at all. `place()` inlines at every call. One verdict is
+new: `InputWindow.canGrow` is no longer inlined (low call-site frequency), since it is now read in
+`refilled`, which runs only when the window's end decides a pass. The rest is sizes, the changed
+methods', and differences within the control's (15, 32 and 100 callees on the three rows).
+
+**Not yet run.** Stage (3), the interleaved run rows, waits for the owner's word, to be run
+with the next hot step's in the evening.
+
+**Tests.** `TestInputWindow` (the root's window placed with its mark counted, a watched one, a
+stream handed on unplaced however much is consumed, a stream root's input handed on whole
+placed from its start, the place across a refill); `TestRun.aLevelRunsItsBodiesWithTheOneBodyItIsTold`.
+The two wordings of the too-large FATAL, the root's and a stream handed on's, were already
+pinned (`TestBufferSize`, `TestStreamDispatch`) and pass unchanged.
+
+**Reviewed.** An independent review found no behaviour change and no hot-path cost, having
+checked each replaced ternary at its place in the loop, the refill's new order, each window's
+`placed` against its caller's old argument, and that every old caller passed the run's
+encoding. It found a test's doc comment spliced onto the new test, this design's account of a
+run and C8 still describing the old construction, the ternaries miscounted (eleven, not nine),
+the refusal's message printing the body's identity, the moved test's qualified names, and a
+signature's indentation left by the removed `public`. All were fixed.
+
+**Gate.** Every Shapeshifter module's tests and Checkstyle (config, engine, regex, pipeline, the
+three formats, xmlbench) and `formatSeam`.
 
 ## 7. Left alone
 

@@ -45,8 +45,9 @@ import java.util.List;
 
 /// One run of a compiled configuration over one input.
 ///
-/// Owns what a run is: the graph, the sink, the messages, the function runtime, the body
-/// interpreter and the level dispatcher wired to each other, and the encoding in force. It
+/// Owns what a run is, and builds it: the graph, the sink, the messages, the function runtime,
+/// the variables, and the level dispatcher and the body interpreter wired to each other, and the
+/// encoding in force. It
 /// settles the byte-order mark, splits the document template's body around its
 /// `apply-templates` — the prologue written once at the start, the tail once at the end,
 /// the loop between them handing the input to the level, window by window or held whole —
@@ -86,8 +87,12 @@ public final class Run {
         this.messages = new MessageLog(instrument);
         this.messages.addAll(compiled.warnings());
         this.functions = new FunctionRuntime(compiled.functions(), mode, services, messages);
-        this.body = new Body(compiled, instrument, messages, functions, encoding);
-        this.level = body.level();
+        // The level hands a winning match's body to the body, whose apply-templates hands a region
+        // back to the level: built in turn, the level told its body once both exist
+        final VarRegistry vars = new VarRegistry(compiled.names());
+        this.level = new Level(instrument, messages, vars, functions, encoding);
+        this.body = new Body(compiled, instrument, messages, functions, encoding, vars, level);
+        this.level.runsBodiesWith(body);
         this.watched = keepsWindow(instrument, compiled);
         this.messages.frames(level::currentFrame);
     }
@@ -369,7 +374,7 @@ public final class Run {
                 // A watched run slices: the trace places a capture by its group's offset in the
                 // content's array (design 18 §5.3), which a copy has not got
                 level.dispatch(roots, all, from, all.length, out, from,
-                        rootIgnoreErrors, 0, rootDispatch, encoding, watched
+                        rootIgnoreErrors, 0, rootDispatch, watched
                                 ? new ByteSource.Slicing(all)
                                 : new ByteSource.Copying(all), null);
             }
@@ -383,7 +388,7 @@ public final class Run {
             if (window.mark() != null) {
                 applyMark(window.mark());
             }
-            level.stream(roots, window, out, rootIgnoreErrors, rootDispatch, encoding, 0, true);
+            level.stream(roots, window, out, rootIgnoreErrors, rootDispatch, 0);
         }
     }
 

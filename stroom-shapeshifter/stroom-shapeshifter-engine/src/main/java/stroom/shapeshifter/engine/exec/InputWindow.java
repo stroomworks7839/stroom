@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
+import stroom.shapeshifter.engine.report.Instrument;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.ByteSource;
 
@@ -65,13 +66,21 @@ final class InputWindow {
     private boolean eof;
     private long consumedTotal;
     private final Encoding.ByteOrderMark mark;
+    /// Whether the window's offsets are the input's, as the root's are: a stream handed on is
+    /// read from its own start, and what is matched in it is not placed ([#place()]).
+    private final boolean placed;
 
-    private InputWindow(final InputStream input, final int capacity, final boolean readsMark, final boolean keeps) {
+    private InputWindow(final InputStream input,
+                        final int capacity,
+                        final boolean readsMark,
+                        final boolean keeps,
+                        final boolean placed) {
         // One byte of pushback: "the window is full" and "the stream is exhausted" can
         // coincide, and a refusal must not fire on the first when only the second is true.
         this.source = new PushbackInputStream(input, 1);
         this.window = new byte[capacity];
         this.keeps = keeps;
+        this.placed = placed;
         this.groups = groupsOver(window);
         this.filled = fillAndBlankTail(source, window, 0);
         this.eof = filled < capacity;
@@ -84,7 +93,7 @@ final class InputWindow {
 
     /// Open a window of the given capacity over the input, filled once, its mark read.
     static InputWindow open(final InputStream input, final int capacity) {
-        return new InputWindow(input, capacity, true, false);
+        return new InputWindow(input, capacity, true, false, true);
     }
 
     /// Open a window over the input for a watched run (design 50 5c), filled once, its mark read:
@@ -94,7 +103,7 @@ final class InputWindow {
     /// @param capacity the window's capacity, which a record must fit
     /// @return the window
     static InputWindow watched(final InputStream input, final int capacity) {
-        return new InputWindow(input, capacity, true, true);
+        return new InputWindow(input, capacity, true, true, true);
     }
 
     /// Open a window over a stream a template handed on (design 50 0c), filled once: its bytes are
@@ -102,9 +111,11 @@ final class InputWindow {
     ///
     /// @param input    the stream's reader
     /// @param capacity the window's capacity, which a record must fit
+    /// @param placed   whether the stream is the input whole, a stream root's, so that the window's
+    ///                 offsets are the input's
     /// @return the window
-    static InputWindow handed(final InputStream input, final int capacity) {
-        return new InputWindow(input, capacity, false, false);
+    static InputWindow handed(final InputStream input, final int capacity, final boolean placed) {
+        return new InputWindow(input, capacity, false, false, placed);
     }
 
     /// The window's capacity: the configuration's buffer size, which a record must fit.
@@ -156,9 +167,15 @@ final class InputWindow {
         return consumedTotal;
     }
 
-    /// The absolute input offset of a position in the window.
-    long offsetOf(final int position) {
-        return consumedTotal + (position - start);
+    /// Where the live region begins in the input, the mark included, or
+    /// [Instrument#UNLOCATABLE] where the window's offsets are not the input's.
+    long place() {
+        return placed ? consumedTotal : Instrument.UNLOCATABLE;
+    }
+
+    /// Whether the window's offsets are the input's: the root's, or a stream root's input whole.
+    boolean placed() {
+        return placed;
     }
 
     /// Consume `length` bytes from the front of the live region.

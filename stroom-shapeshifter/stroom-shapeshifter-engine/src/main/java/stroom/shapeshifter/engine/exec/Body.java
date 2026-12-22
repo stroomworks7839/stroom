@@ -96,7 +96,8 @@ final class Body {
     /// byte root, whose input is never a stream a configuration reaches.
     private StreamSource streamRootSource;
 
-    /// The run's encoding in force, told by the run, which a nested dispatch is handed.
+    /// The run's encoding in force, told by the run: the reading a value in no encoding of its own
+    /// is handed as.
     private final Encoding encoding;
     /// The readers made for events handed on, by the dispatch and then the call (design 51 step
     /// 3c): made once a run, as a reader the compile makes is once a project.
@@ -114,9 +115,8 @@ final class Body {
     /// `max-sequence-entries`, likewise, read once rather than per append.
     private final int maxSequenceEntries;
 
-    /// The level a body's `apply-templates` hands a region to. The body constructs it,
-    /// because the level binds captures into this body's registry and hands winning matches
-    /// back to it: the two are one run's state, and the body owns that state.
+    /// The level a body's `apply-templates` hands a region to, which hands winning matches back to
+    /// this body: both the run's, which builds them and closes the cycle between them.
     private final Level level;
 
     /// The arguments of the apply whose level is dispatching, and their values, resolved in the
@@ -130,23 +130,18 @@ final class Body {
          final Instrument instrument,
          final MessageLog messages,
          final FunctionRuntime functions,
-         final Encoding encoding) {
+         final Encoding encoding,
+         final VarRegistry vars,
+         final Level level) {
         this.compiled = compiled;
-        this.vars = new VarRegistry(compiled.names());
+        this.vars = vars;
         this.instrument = instrument;
         this.messages = messages;
         this.functions = functions;
         this.encoding = encoding;
         this.strictValues = compiled.project().source().strictValues();
         this.maxSequenceEntries = compiled.project().source().maxSequenceEntries();
-        // this escapes before the constructor ends; the level's constructor only stores it,
-        // and the class is final, so nothing reads through it before the run starts.
-        this.level = new Level(instrument, messages, vars, functions, this);
-    }
-
-    /// The level this body applies templates through, which the run dispatches the root into.
-    Level level() {
-        return level;
+        this.level = level;
     }
 
     /// The source of a stream root's input, for what is read or dispatched from it to be placed in
@@ -1597,8 +1592,8 @@ final class Body {
         // gated even when its own directive says nothing.
         final int from = content.readOffset();
         level.dispatch(candidates, content.readArray(), from, from + content.readLength(), out, childBase,
-                inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1, op.dispatch(), encoding,
-                content.source(), selected);
+                inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1, op.dispatch(), content.source(),
+                selected);
     }
 
     /// Hand content to a byte mode whose candidates are chosen by the encoding it is in, or which
@@ -1630,8 +1625,8 @@ final class Body {
                 : Instrument.UNLOCATABLE;
         final int from = handed.readOffset();
         level.dispatch(candidates, handed.readArray(), from, from + handed.readLength(), out, childBase,
-                inheritedIgnoreErrors || op.directive().ignoreErrors(), depth + 1, op.dispatch(), encoding,
-                handed.source(), value != null ? value : handed);
+                inheritedIgnoreErrors || op.directive().ignoreErrors(), depth + 1, op.dispatch(), handed.source(),
+                value != null ? value : handed);
     }
 
     /// The reading a value in an encoding is handed as, by its ordinal: raw is no reading, and a
@@ -1679,7 +1674,7 @@ final class Body {
             && stream.length() != StreamSource.UNKNOWN) {
             final int from = memory.from() + (int) stream.start();
             level.dispatch(candidates(op, stream), memory.array(), from, from + (int) stream.length(), out,
-                    placed(op.locatable(), stream), ignoreErrors, depth, op.dispatch(), encoding,
+                    placed(op.locatable(), stream), ignoreErrors, depth, op.dispatch(),
                     new ByteSource.Slicing(memory.array()), null);
             return;
         }
@@ -1701,11 +1696,10 @@ final class Body {
             throw new StreamRefused(e.getCause().getMessage());
         }
         try (reader) {
-            final InputWindow window = InputWindow.handed(reader,
-                    compiled.project().source().bufferSize());
             // Placed where the window's offsets are the input's: the stream root's input whole
-            final boolean root = placed(op.locatable(), stream) == 0;
-            level.stream(candidates(op, stream), window, out, ignoreErrors, op.dispatch(), encoding, depth, root);
+            final InputWindow window = InputWindow.handed(reader, compiled.project().source().bufferSize(),
+                    placed(op.locatable(), stream) == 0);
+            level.stream(candidates(op, stream), window, out, ignoreErrors, op.dispatch(), depth);
         } catch (final IOException e) {
             throw new StreamRefused(e.getMessage());
         }
@@ -1792,7 +1786,7 @@ final class Body {
             }
             try (Records values = new ValueRecords(selected, records.routes(), records.keys())) {
                 level.offer(op.candidates(), records, values, null, 0, out, Instrument.UNLOCATABLE, gated,
-                        depth + 1, op.dispatch(), encoding, mode);
+                        depth + 1, op.dispatch(), mode);
             }
             return;
         }
@@ -1822,8 +1816,7 @@ final class Body {
             try (Records read = reader.open(stream)) {
                 level.offer(op.candidates(), records, read, asStored ? memory.array() : null, from, out,
                         asStored ? placed(streamPlaced, stream) : Instrument.UNLOCATABLE, gated, depth + 1,
-                        op.dispatch(),
-                        encoding, mode);
+                        op.dispatch(), mode);
             }
             return;
         }
@@ -1839,7 +1832,7 @@ final class Body {
             }
             try (Records read = refusing(() -> reader.open(given))) {
                 level.offer(op.candidates(), records, read, null, 0, out, base, gated, depth + 1,
-                        op.dispatch(), encoding, mode);
+                        op.dispatch(), mode);
             }
             return;
         }
@@ -1857,7 +1850,7 @@ final class Body {
         try (Records read = reader.open(TypedValue.Stream.of(data, from, from + content.readLength())
                 .in(content.encoding()))) {
             level.offer(op.candidates(), records, read, asStored ? data : null, from, out, childBase, gated, depth + 1,
-                    op.dispatch(), encoding, mode);
+                    op.dispatch(), mode);
         }
     }
 

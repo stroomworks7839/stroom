@@ -45,6 +45,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /// A run's reading of its input, where the engine's tests reach what its callers cannot.
@@ -188,6 +189,23 @@ class TestRun {
 
     /// Five records, thirty-five bytes.
     private static final String RECORDS = "{\"n\":1}{\"n\":2}{\"n\":3}{\"n\":4}{\"n\":5}";
+
+    /// The run builds the level and the body, and closes the cycle between them once (design 55
+    /// S10): a level told of a second body refuses it, rather than hand its matches to whichever
+    /// it was told of last.
+    @Test
+    void aLevelRunsItsBodiesWithTheOneBodyItIsTold() {
+        final CompiledProject compiled = compile(READ);
+        final MessageLog messages = new MessageLog(Instrument.NONE);
+        final VarRegistry vars = new VarRegistry(compiled.names());
+        final Level level = new Level(Instrument.NONE, messages, vars, null, compiled.encoding());
+        final Body body = new Body(compiled, Instrument.NONE, messages, null, compiled.encoding(), vars, level);
+        level.runsBodiesWith(body);
+
+        assertThatThrownBy(() -> level.runsBodiesWith(body))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already runs its bodies");
+    }
 
     /// A run keeps its window's arrays where its instrument traces what it holds, and where an
     /// instrument wanting only positions watches a project that hands on a group of a match, whose

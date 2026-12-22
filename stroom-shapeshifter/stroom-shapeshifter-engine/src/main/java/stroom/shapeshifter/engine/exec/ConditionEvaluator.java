@@ -34,7 +34,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///
 /// `Exists` is the one that distinguishes them: it asks whether there was a value at
 /// all, which is a different question from whether the value equals something.
-public final class ConditionEvaluator {
+final class ConditionEvaluator {
 
     /// Absent resolves to nothing, which is what an empty subject says to a matcher.
     private static final byte[] EMPTY = new byte[0];
@@ -43,10 +43,10 @@ public final class ConditionEvaluator {
     }
 
     /// Evaluate a compiled condition.
-    public static boolean evaluate(final CompiledCondition condition,
-                                   final MatchResult match,
-                                   final int matchCount,
-                                   final VarRegistry vars) {
+    static boolean evaluate(final CompiledCondition condition,
+                            final MatchResult match,
+                            final int matchCount,
+                            final VarRegistry vars) {
         // The five arms hot on some row — a compare is a third to nine tenths of every row's
         // conditions, then exists, not, and, or — in a dispatcher under the JIT's hot-method
         // size, so a condition inlines where it is evaluated; the compare's own work is behind a
