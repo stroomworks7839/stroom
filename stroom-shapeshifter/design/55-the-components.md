@@ -17,6 +17,7 @@ S11(c), what a winner does out of `Level` into `Winner`, is built and measured (
 unchanged, every row neutral but `ausearch`, about 2% slower over 35 forks a side. S11(d),
 what a template matches out of `Level` into `Matching`, is built and measured (§6.17): neutral
 against S11(c); `ausearch`, rerun over all three, is about 2% below S11(b), its cause open.
+S12's first part, the walks out of `Body` into `Walks`, is built (§6.18).
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -302,7 +303,8 @@ pass is asked again; only a record larger than the whole buffer is an error. Tha
 windowed loops exist as separate copies of the held-content loops.
 
 **Bodies.** `Body` interprets a `CompiledOp[]`. Ten instructions are hot and live in one small
-loop; the rest are behind `bodyRare`. References are resolved by `CompiledRefs`, conditions by
+loop; the rest are behind `bodyRare`, the `for-each` and `for-each-group` walks among them
+in `Walks`. References are resolved by `CompiledRefs`, conditions by
 `ConditionEvaluator`; declared variables live in `VarRegistry` (slots with an undo log), the
 engine's own counters in `Frames`. `apply-templates` is the recursion: it selects some
 content, works out what kind of thing it is (held bytes, a stream, a reader's events, a built
@@ -600,7 +602,7 @@ steps do not depend on it unless stated.
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
 | **S10** `Run` composes; run constants stop travelling. **Done 2026-12-22** (§6.13), all three stages passed | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces eleven ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
 | **S11** Split `Level`. **(a) done 2026-12-22** (§6.14), all three stages passed. **(b) done 2026-12-22** (§6.15), all three stages passed, `win_sec_strict`'s −4.4% at ten forks bisected to noise at twenty. **(c) built and measured 2026-12-22** (§6.16): stages (1) and (2) passed; stage (3) neutral but for `ausearch`, about 2% slower over 35 forks a side, with no mechanism found. **(d) done 2026-12-22** (§6.17), all three stages passed, `regex_lines`'s −2.2% at fifteen forks gone at twenty; the `ausearch` recheck it carried found S11(c)'s cost again, about 4% against S11(b), and S11(d) about half of it | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
-| **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
+| **S12** Split `Body`. **(a) `Walks` built 2026-12-22** (§6.18), functional gate passed | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
 | **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
 | **S15** The model's names and the wire. **First commit, the wire and the model, done 2026-12-21** (§6.10); **second, the internal tidies, built 2026-12-21** (§6.11) | C29, C32–C36, C27 | Only as ruled (Q6–Q8): `OutputNode` → `Instruction`; `OutputJson` split by family; `conditions` beside `match`; one key spelling; a reader-call instruction; `EngineVars` → `EngineFunction`; `RegexFlags` top-level. `TypedValue`: state the two families in its header and make the holders' refusals uniform. Document XML's record shape on `Map`. Shared namespace helpers for the two sinks (leave the two `Element` classes apart). | No hot path (the model is not executed), but the widest churn: `config` is shared with about 81 editor files; every `project.json` fixture, xmlbench configuration and docs example (`TestDocs`) migrates by script. Sink helpers run per element: confirm on the element-heavy row. | Functional gate including GWT compile and `TestDocs`; a scripted migration with the fixtures' inputs and outputs unchanged. |
@@ -1505,8 +1507,8 @@ has the two slowest forks of all (248 and 285); without them the shift is the sa
 stage (2) explains it: `ausearch_dispatch`, which shares its matcher, is +0.6%, and the only
 change to a hot path is a field load per winner. It is recorded as unexplained, about 2%, on
 one row. The owner ruled (2026-12-22) to commit, and to rerun `ausearch` against 7fb7533ff6 in
-S11(d)'s benchmark, which shows whether it lasts. It did: §6.17 found it again, −3.8% at twenty forks a side in a
-fresh session, S11(d) recovering about half. The runs are in `benchmarks/2026-12-22-s11c/`.
+S11(d)'s benchmark, which shows whether it lasts. It did: §6.17 found it again, −3.8% at twenty
+forks a side in a fresh session, S11(d) recovering about half. The runs are in `benchmarks/2026-12-22-s11c/`.
 
 **Tests.** `TestWinner` (3: a slice within the content placed, anything else placed nowhere, a
 record's content its image, empty where it has none or is a value handed on). The rest of what a
@@ -1571,8 +1573,9 @@ fresh session what §6.16 found; S11(d) against S11(c) is +2.1% (0.41), and agai
 367.9), so the 2% between them is within what this row moves; the shift from S11(b) is not, at
 two sessions running. Stage (2) has no mechanism for it: S11(c)'s moved methods kept their
 verdicts, and `ausearch_dispatch`, on the same matcher, did not move. It is recorded as an open
-cost of S11(c), about 2% to 4% on one row, for the owner. The runs are in
-`benchmarks/2026-12-22-s11d/`.
+cost of S11(c), about 2% to 4% on one row, for the owner. The owner ruled (2026-12-22) to keep
+it open and go on to S12, whose benchmark carries `ausearch` against S11(b) again. The runs are
+in `benchmarks/2026-12-22-s11d/`.
 
 **Tests.** None new: nothing is newly reachable, and the S11 row moves no test. `TestRun` builds
 its `Level` over a `Matching` as `Run` does. The review suggested a `TestMatching` pinning the
@@ -1592,6 +1595,39 @@ and a link in `Matching`'s class doc. All were fixed; dated measurement records 
 three formats, xmlbench) and `formatSeam`; the engine's again after the review's fixes (1,992
 tests). The engine's `javadoc` task fails in Gradle's configuration (a string cast to a list) on
 HEAD as here, and is not part of the gate.
+
+### 6.18 S12(a), `Walks`, built (2026-12-22)
+
+**What moved.** Out of `Body`, into `Walks`, the `for-each` and `for-each-group` walks: `forEach`
+and `forEachGroup`, the interpreter's two rare arms that call them, with what only they use —
+`file` and `Filed`, `items` and `Item`, `sorted`, `compareKeys`, `declareBindings`, `bindItem`,
+`forEachItem`, `itemReader`, `openItems`, and the run's `itemReaders`. The code is its original
+but for its three calls back into the interpreter, now `body.body`, and `refusing`, now
+`Body.refusing`, package-private until S12(b) moves it with the apply code that is its other
+caller. `Run` builds the `Walks` over the `Body` and tells the body once (`Body.walksWith`,
+which refuses a second), as it tells the level its body: built first in `Body`'s constructor
+with `this` escaping, which S10 had removed from `Body` and §7 rules out, the review moved it to
+`Run`. `Body` is 1,707 lines, from 2,071, under Checkstyle's 2,000 for the first time.
+
+**Sizes.** The design asks only the functional gate of this part, the walks being cold; javap
+anyway, as the last instruction's offset: `body` unchanged at 431, `bodyRare` 1,573 to 1,579 (a load of `walks` at its two
+arms), each walk three bytes larger where it calls back into the interpreter, the rest their
+sizes.
+
+**Tests.** `TestRun.aBodyWalksWithTheOneWalksItIsTold` (the second telling refused). The walks are
+pinned end to end by the suites that walk: `TestSequenceIteration`, `TestCollectionSurface`,
+`TestStructure`, `TestEveryVariant`, `TestWalkedEvents`, `TestHandedEvents`,
+`TestFormatsReadFromTheEnd`, `TestParquetFormatWalked`, the `adjacent_groups` fixture and
+xmlbench's `s04c_for_each_single`.
+
+**Reviewed.** An independent review found no behaviour change, having diffed the moved lines with
+their originals, and checked one `Walks` a run and `itemReaders` kept per run. It found the
+`Walks` built inside `Body` against §7 and S10 (moved to `Run`), design 30's K25 note placing
+`itemReaders` in `Body`, this design's §3 not naming `Walks`, two lines here over the wrap and a
+double blank line in `Body`. All were fixed.
+
+**Gate.** Every Shapeshifter module's tests and Checkstyle (config, engine, regex, pipeline, the
+three formats, xmlbench) and `formatSeam`; the engine's again after the review's fixes.
 
 ## 7. Left alone
 

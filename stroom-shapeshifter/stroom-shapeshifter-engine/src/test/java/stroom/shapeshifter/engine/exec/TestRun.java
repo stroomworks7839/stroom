@@ -208,6 +208,23 @@ class TestRun {
                 .hasMessageContaining("already runs its bodies");
     }
 
+    /// The run builds the walks over the body and tells the body once (design 55 S12): a body told
+    /// of second walks refuses them, rather than run its walks through whichever it was told of last.
+    @Test
+    void aBodyWalksWithTheOneWalksItIsTold() {
+        final CompiledProject compiled = compile(READ);
+        final MessageLog messages = new MessageLog(Instrument.NONE);
+        final VarRegistry vars = new VarRegistry(compiled.names());
+        final Level level = new Level(Instrument.NONE, messages, vars, new Matching(vars, compiled.encoding()),
+                new FrameTrace(Instrument.NONE), new LevelReport(messages, compiled.encoding()));
+        final Body body = new Body(compiled, Instrument.NONE, messages, null, compiled.encoding(), vars, level);
+        body.walksWith(new Walks(body, vars, messages));
+
+        assertThatThrownBy(() -> body.walksWith(new Walks(body, vars, messages)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already walks");
+    }
+
     /// A run keeps its window's arrays where its instrument traces what it holds, and where an
     /// instrument wanting only positions watches a project that hands on a group of a match, whose
     /// level is placed by the group's offset in the match (design 53 W4 and its review). Otherwise

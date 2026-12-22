@@ -95,6 +95,7 @@ public final class Run {
         final Matching matching = new Matching(vars, encoding);
         this.level = new Level(instrument, messages, vars, matching, trace, report);
         this.body = new Body(compiled, instrument, messages, functions, encoding, vars, level);
+        this.body.walksWith(new Walks(body, vars, messages));
         final Winner winner = new Winner(body, instrument, messages, vars, functions, trace, report);
         this.level.runsWith(body, winner,
                 new LaxLevel(winner, level, matching, instrument, messages, vars, trace, report),
