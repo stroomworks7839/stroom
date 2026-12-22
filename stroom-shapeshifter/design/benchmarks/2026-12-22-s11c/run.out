@@ -1,0 +1,26 @@
+2026-12-22 16:48:25 built, base 7fb7533ff6
+2026-12-22 16:49:45 === inl regex_lines base
+2026-12-22 16:50:11 === inl regex_lines s11c
+2026-12-22 16:50:37 === inl regex_lines base-ctl
+2026-12-22 16:50:42 === inl ausearch_dispatch base
+2026-12-22 16:50:48 === inl ausearch_dispatch s11c
+2026-12-22 16:51:13 === inl ausearch_dispatch base-ctl
+2026-12-22 16:51:19 === inl win_sec base
+2026-12-22 16:51:25 === inl win_sec s11c
+2026-12-22 16:51:31 === inl win_sec base-ctl
+2026-12-22 16:51:56 === inl avro_users base
+2026-12-22 16:52:02 === inl avro_users s11c
+2026-12-22 16:53:08 === inl avro_users base-ctl
+2026-12-22 16:53:14 === run-r1-base
+2026-12-22 17:03:47   ok
+2026-12-22 17:04:27 === run-r1-s11c
+2026-12-22 17:15:00   ok
+2026-12-22 17:15:40 === run-r2-s11c
+2026-12-22 17:26:13   ok
+2026-12-22 17:27:13 === run-r2-base
+2026-12-22 17:37:46   ok
+2026-12-22 17:38:26 === run-r3-base
+2026-12-22 17:48:59   ok
+2026-12-22 17:49:39 === run-r3-s11c
+2026-12-22 18:00:12   ok
+2026-12-22 18:00:12 S11C DONE

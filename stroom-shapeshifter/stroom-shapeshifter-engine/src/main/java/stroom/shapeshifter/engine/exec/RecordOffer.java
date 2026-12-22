@@ -30,11 +30,12 @@ import stroom.shapeshifter.format.api.Verbatim;
 
 /// A level of records (design 51 step 4b2): each record a reader gives offered to the templates at
 /// its pick, by the mode's strategy, and what no template took copied through or counted. Its
-/// strategy alone; what a winner does is its [Level]'s, which hands it every level of records
-/// (design 55 S11). One a run, built by [Run].
+/// strategy alone: its [Level] hands it every level of records, and what a winner does is the
+/// run's [Winner]'s (design 55 S11). One a run, built by [Run].
 final class RecordOffer {
 
     private final Level level;
+    private final Winner winner;
     private final Body body;
     // Told of each attempt: the instrument, or none where it asks not to be (design 56 L5)
     private final Instrument attempts;
@@ -45,20 +46,23 @@ final class RecordOffer {
 
     /// The records' strategy of a run.
     ///
-    /// @param level      the run's level, whose winners a record's are
+    /// @param winner     what the run's winning matches do
+    /// @param level      the run's level, which decides a record's conditions
     /// @param body       the run's body interpreter, which copies through and runs an eater's body
     /// @param instrument the run's instrument, the level's own
     /// @param messages   the run's messages
     /// @param vars       the run's variables
     /// @param trace      the run's frame tree
     /// @param report     what the run's levels say
-    RecordOffer(final Level level,
+    RecordOffer(final Winner winner,
+                final Level level,
                 final Body body,
                 final Instrument instrument,
                 final MessageLog messages,
                 final VarRegistry vars,
                 final FrameTrace trace,
                 final LevelReport report) {
+        this.winner = winner;
         this.level = level;
         this.body = body;
         this.attempts = instrument.reportsAttempts()
@@ -195,12 +199,12 @@ final class RecordOffer {
                 // image, or none, is no part of the input to point into (design 18 §7 G2).
                 final long base = inInput(match, data, index) ? inputOffset : Instrument.UNLOCATABLE;
                 if (candidate.consume()) {
-                    this.level.enter(candidate);
-                    body.body(candidate.body(), match, 1, Level.image(match), out, base, ignoreErrors, depth);
-                    this.level.exit(candidate);
+                    winner.enter(candidate);
+                    body.body(candidate.body(), match, 1, Winner.image(match), out, base, ignoreErrors, depth);
+                    winner.exit(candidate);
                 } else {
                     counts[i]++;
-                    this.level.processRecord(candidate, match, counts[i], records, inputOffset, base, out,
+                    winner.processRecord(candidate, match, counts[i], records, inputOffset, base, out,
                             ignoreErrors, depth);
                     if (maxMatch >= 0 && counts[i] == maxMatch) {
                         open--;

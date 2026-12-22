@@ -236,7 +236,7 @@ final class FrameTrace {
             names[i] = i < known.length
                     ? known[i]
                     : null;
-            offsets[i] = Level.placeIn(groups[i], content);
+            offsets[i] = Winner.placeIn(groups[i], content);
             lengths[i] = offsets[i] == Instrument.NOT_A_SLICE
                     ? 0
                     : ((TypedValue.Bytes) groups[i]).readLength();

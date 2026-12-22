@@ -33,9 +33,9 @@ import stroom.shapeshifter.regex.ByteMatcher;
 import java.util.Arrays;
 
 /// A lax level (design 54 Q2): the match that starts earliest wins, a tie to the template listed
-/// first, over content held whole or a stream. Its strategy alone; what a match is, what a winner
-/// does and the window's end are its [Level]'s, which hands it every lax level (design 55 S11). One
-/// a run, built by [Run].
+/// first, over content held whole or a stream. Its strategy alone: what a match is and the window's
+/// end are its [Level]'s, which hands it every lax level, and what a winner does is the run's
+/// [Winner]'s (design 55 S11). One a run, built by [Run].
 final class LaxLevel {
 
     /// How many starts past the cursor a lax pass's first round of searches covers; each round after
@@ -48,6 +48,7 @@ final class LaxLevel {
     private static final int NOT_SEARCHED = -1;
 
     private final Level level;
+    private final Winner winner;
     // Told of each attempt: the instrument, or none where it asks not to be (design 56 L5)
     private final Instrument attempts;
     private final MessageLog messages;
@@ -57,18 +58,21 @@ final class LaxLevel {
 
     /// The lax strategy of a run.
     ///
-    /// @param level      the run's level, whose matching and winners a lax pass uses
+    /// @param winner     what the run's winning matches do
+    /// @param level      the run's level, whose matching a lax pass uses
     /// @param instrument the run's instrument, the level's own
     /// @param messages   the run's messages
     /// @param vars       the run's variables
     /// @param trace      the run's frame tree
     /// @param report     what the run's levels say
-    LaxLevel(final Level level,
+    LaxLevel(final Winner winner,
+             final Level level,
              final Instrument instrument,
              final MessageLog messages,
              final VarRegistry vars,
              final FrameTrace trace,
              final LevelReport report) {
+        this.winner = winner;
         this.level = level;
         this.attempts = instrument.reportsAttempts()
                 ? instrument
@@ -459,12 +463,12 @@ final class LaxLevel {
         final Template template = candidate.template();
         if (candidate.consume()) {
             report.skipped(template, match, data, cursor, locateBase, pass.ignoreErrors);
-            level.processEater(candidate, match, pass.out, locateBase, pass.ignoreErrors, pass.depth);
+            this.winner.processEater(candidate, match, pass.out, locateBase, pass.ignoreErrors, pass.depth);
             return match.advance();
         }
         counts[winner]++;
-        level.processMatch(candidate, match, counts[winner], data, cursor, locateBase, pass.out, pass.ignoreErrors,
-                pass.depth, true);
+        this.winner.processMatch(candidate, match, counts[winner], data, cursor, locateBase, pass.out,
+                pass.ignoreErrors, pass.depth, true);
         return match.advance();
     }
 

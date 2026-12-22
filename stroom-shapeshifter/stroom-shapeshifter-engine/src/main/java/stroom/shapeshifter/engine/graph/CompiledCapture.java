@@ -23,7 +23,7 @@ import stroom.shapeshifter.config.Declaration;
 /// A capture binding with its resolution decided once (design 25 §9.2, D50): where the value
 /// comes from, as the run reads it, and the cast the binding declares. The authored
 /// [stroom.shapeshifter.config.CaptureBinding] stays the model's, read by the compile-time checks; this is what the
-/// level binds by, so a `select` or key-value source resolves through the compiled
+/// run binds by, so a `select` or key-value source resolves through the compiled
 /// reference rather than walking the authored expression per match (E39's capture half).
 ///
 /// @param name   the variable bound; ignored by a key-value source

@@ -68,7 +68,7 @@ class TestMethodSizes {
     /// crowded the regex match out of that compilation, `regex_lines` 20% down (2026-09-15).
     @Test
     void bindingTheCapturesStaysAboveTheHotMethodSize() throws IOException {
-        assertThat(size(Level.class, "bindCaptures")).isGreaterThan(FREQ_INLINE_SIZE);
+        assertThat(size(Winner.class, "bindCaptures")).isGreaterThan(FREQ_INLINE_SIZE);
     }
 
     /// The interpreter's loop is a caller, not a callee: what matters is that its hot arms inline

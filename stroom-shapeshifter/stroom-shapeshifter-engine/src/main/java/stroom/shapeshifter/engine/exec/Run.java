@@ -92,10 +92,11 @@ public final class Run {
         final VarRegistry vars = new VarRegistry(compiled.names());
         final FrameTrace trace = new FrameTrace(instrument);
         final LevelReport report = new LevelReport(messages, encoding);
-        this.level = new Level(instrument, messages, vars, functions, encoding, trace, report);
+        this.level = new Level(instrument, messages, vars, encoding, trace, report);
         this.body = new Body(compiled, instrument, messages, functions, encoding, vars, level);
-        this.level.runsWith(body, new LaxLevel(level, instrument, messages, vars, trace, report),
-                new RecordOffer(level, body, instrument, messages, vars, trace, report));
+        final Winner winner = new Winner(body, instrument, messages, vars, functions, trace, report);
+        this.level.runsWith(body, winner, new LaxLevel(winner, level, instrument, messages, vars, trace, report),
+                new RecordOffer(winner, level, body, instrument, messages, vars, trace, report));
         this.watched = keepsWindow(instrument, compiled);
         this.messages.frames(trace::currentFrame);
     }
