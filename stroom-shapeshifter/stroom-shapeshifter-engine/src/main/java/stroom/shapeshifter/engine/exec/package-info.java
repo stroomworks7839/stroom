@@ -18,7 +18,10 @@
 ///
 /// [Run] owns a run, the graph, the sink, the messages and the encoding in force, and hands the
 /// input to [Level], window by window through `InputWindow`. `Level` dispatches one level's
-/// templates against one region and binds a winning match's captures; `Body` interprets the
+/// templates against one region, handing a lax level to `LaxLevel` and a level of records to
+/// `RecordOffer`; `Matching` says what a template matches; `Winner` binds a winning match's
+/// captures and runs its body; `LevelReport` says what a level skipped and `FrameTrace` keeps the
+/// frame tree a watched run sees; `Body` interprets the
 /// match's body, the switch over the compiled instruction vocabulary; `FunctionRuntime` binds the
 /// configuration's functions once and makes their calls; `AbortRun` is how a fatal message ends a
 /// run. What they read and write: the scoped `VarRegistry` of declared values, references

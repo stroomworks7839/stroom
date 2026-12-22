@@ -33,9 +33,9 @@ import stroom.shapeshifter.regex.ByteMatcher;
 import java.util.Arrays;
 
 /// A lax level (design 54 Q2): the match that starts earliest wins, a tie to the template listed
-/// first, over content held whole or a stream. Its strategy alone: what a match is and the window's
-/// end are its [Level]'s, which hands it every lax level, and what a winner does is the run's
-/// [Winner]'s (design 55 S11). One a run, built by [Run].
+/// first, over content held whole or a stream. Its strategy alone: what a match is is the run's
+/// [Matching]'s, the window's end its [Level]'s, which hands it every lax level, and what a winner
+/// does is the run's [Winner]'s (design 55 S11). One a run, built by [Run].
 final class LaxLevel {
 
     /// How many starts past the cursor a lax pass's first round of searches covers; each round after
@@ -48,6 +48,7 @@ final class LaxLevel {
     private static final int NOT_SEARCHED = -1;
 
     private final Level level;
+    private final Matching matching;
     private final Winner winner;
     // Told of each attempt: the instrument, or none where it asks not to be (design 56 L5)
     private final Instrument attempts;
@@ -59,7 +60,8 @@ final class LaxLevel {
     /// The lax strategy of a run.
     ///
     /// @param winner     what the run's winning matches do
-    /// @param level      the run's level, whose matching a lax pass uses
+    /// @param level      the run's level, which decides a template's conditions and the window's end
+    /// @param matching   what a lax pass asks for a template's match at the cursor
     /// @param instrument the run's instrument, the level's own
     /// @param messages   the run's messages
     /// @param vars       the run's variables
@@ -67,6 +69,7 @@ final class LaxLevel {
     /// @param report     what the run's levels say
     LaxLevel(final Winner winner,
              final Level level,
+             final Matching matching,
              final Instrument instrument,
              final MessageLog messages,
              final VarRegistry vars,
@@ -74,6 +77,7 @@ final class LaxLevel {
              final LevelReport report) {
         this.winner = winner;
         this.level = level;
+        this.matching = matching;
         this.attempts = instrument.reportsAttempts()
                 ? instrument
                 : Instrument.NONE;
@@ -232,11 +236,11 @@ final class LaxLevel {
                 continue;
             }
             final long timing = attempts.startTiming();
-            MatchResult attempt = level.match(candidate, data, cursor, to, true, source, whole);
+            MatchResult attempt = matching.match(candidate, data, cursor, to, true, source, whole);
             final boolean matched = attempt != null;
             // A match taking the content to its end is the end's to decide, as under strict
             if (unended && pass.decided < 0
-                && (matched && cursor + attempt.advance() == to || level.ranOut(candidate))) {
+                && (matched && cursor + attempt.advance() == to || matching.ranOut(candidate))) {
                 pass.decided = i;
                 if (regrows) {
                     return null;
@@ -392,7 +396,7 @@ final class LaxLevel {
 
     // A searching template's first match starting from `from` to `lastStart`, the content still
     // beginning at the cursor, so that look-behind and anchors see what a search from the cursor sees.
-    // The groups are built as Level's regexMatch() and patternMatch() build them; those take the region's
+    // The groups are built as Matching's regexMatch() and patternMatch() build them; those take the region's
     // start as the search's and stay as they are, for match()'s inlining (design 54 B2).
     private MatchResult searchingMatch(final CompiledTemplate candidate,
                                        final byte[] data,
@@ -409,7 +413,7 @@ final class LaxLevel {
         if (!matcher.search(data, cursor, from, lastStart, to)) {
             return null;
         }
-        final Encoding encoding = level.effective(candidate);
+        final Encoding encoding = matching.effective(candidate);
         final int groupCount = regex.pattern().groupCount() + 1;
         final TypedValue[] groups = new TypedValue[groupCount];
         for (int i = 0; i < groupCount; i++) {

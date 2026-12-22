@@ -14,7 +14,9 @@ S11(a)'s inlining of `runBody` into `processMatch` costs nothing measurable, and
 on `avro_users` did not survive ten forks. S11(b), the lax and records strategies out of `Level`,
 is built and measured (§6.15): neutral, an apparent 4.4% on `win_sec_strict` gone at twenty forks.
 S11(c), what a winner does out of `Level` into `Winner`, is built and measured (§6.16): inlining
-unchanged, every row neutral but `ausearch`, about 2% slower over 35 forks a side.
+unchanged, every row neutral but `ausearch`, about 2% slower over 35 forks a side. S11(d),
+what a template matches out of `Level` into `Matching`, is built and measured (§6.17): neutral
+against S11(c); `ausearch`, rerun over all three, is about 2% below S11(b), its cause open.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -420,7 +422,7 @@ stands apart.
 | C9 | The regex engine choice is encoded as which fields are null, read in four places. (*open: S6's `Route` is deferred with the hot steps, §6.6*) | `BytePattern.compile` (209-268) decides; `ByteMatcher`'s constructor re-derives it through four interlocking booleans; `ByteMatcher.run` dispatches on null machines; `BytePattern.engine()` reads the nulls again and reports the engine that *guarantees* an answer, not the one that runs (an ambiguous pattern says `SIMULATE` while the tree answers). | structural |
 | C10 | A pattern's leading anchor and first-byte table are derived independently per artefact. | `Nfa.computeStartAnchor` (closures), `Analysis.startAnchor` (HIR, for the tree), `Plan.leadingAnchor` (peeks `op[0]`); `BytePattern.leadingAnchor()` picks by null-pattern and its javadoc concedes the answers differ (`a?\Ab`). First bytes likewise, with the table-building loop written twice. | structural |
 | C11 | Three hand-kept compile paths in `BytePattern`. (*closed by S6, §6.6*) | `compile`, `compileForcing`, `compileNfa` each assemble the same facts into a 15-argument constructor (five call sites); the pinned paths hard-code UTF-8, so a pinned engine cannot be differentially tested under RAW or a table encoding. | structural |
-| C12 | The hit-end fact has three homes in the engine. | The regex's in its matcher; the splitter's in `Level.splitCutShort` (a `boolean[1]`); a sequence's in `Level.partsHitEnd`. `ranOut` reunites them and is right only if read straight after `match`. Sound, but spread over fields 300 lines from their writers. | local |
+| C12 | The hit-end fact has three homes in the engine. | The regex's in its matcher; the splitter's in `Level.splitCutShort` (a `boolean[1]`); a sequence's in `Level.partsHitEnd` (since S11(d) both `Matching`'s, beside `ranOut`). `ranOut` reunites them and is right only if read straight after `match`. Sound, but spread over fields 300 lines from their writers. | local |
 | C13 | Compile-time facts computed or spelt twice. (*closed by S5 but for the twice-classified references, §6.5*) | `readsBytes(Accessor.Kind)` in `RefCompiler` and `ReferenceCheck`; `modeName` in `Projections`, `TemplateUses` and `exec.Body`; `BytesParams.of` and `recordModes` each computed twice per compile; references classified once while emitting and again by `ReferenceCheck`. | local |
 | C14 | `exec` reads behaviour from carried model objects. | `Template.ignoreErrors()`, `matchLimits().minMatch()` in `Level`; `ApplyDirective.mode()`, `ignoreErrors()`, `maxDepth()` in `Body`; `project().source().bufferSize()`, `strictValues()`, `maxSequenceEntries()` in `Run` and `Body`. `CompiledTemplate` hoisted the others for this reason (design 29 §3.1). | local |
 | C15 | Run constants travel as parameters. (*Closed by S10, §6.13*) | `encoding` is passed to `dispatch`, `stream`, `offer` and stored in a mutable field each time, though one value for a run. `placed` is a property of a window carried beside it through four methods and eleven ternaries. | local |
@@ -597,7 +599,7 @@ steps do not depend on it unless stated.
 | **S8** The readers' shared half. **Cold half done 2026-12-21** (§6.8); `XmlValues` and the passing counters wait with the hot steps | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
 | **S10** `Run` composes; run constants stop travelling. **Done 2026-12-22** (§6.13), all three stages passed | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces eleven ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
-| **S11** Split `Level`. **(a) done 2026-12-22** (§6.14), all three stages passed. **(b) done 2026-12-22** (§6.15), all three stages passed, `win_sec_strict`'s −4.4% at ten forks bisected to noise at twenty. **(c) built and measured 2026-12-22** (§6.16): stages (1) and (2) passed; stage (3) neutral but for `ausearch`, about 2% slower over 35 forks a side, with no mechanism found | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
+| **S11** Split `Level`. **(a) done 2026-12-22** (§6.14), all three stages passed. **(b) done 2026-12-22** (§6.15), all three stages passed, `win_sec_strict`'s −4.4% at ten forks bisected to noise at twenty. **(c) built and measured 2026-12-22** (§6.16): stages (1) and (2) passed; stage (3) neutral but for `ausearch`, about 2% slower over 35 forks a side, with no mechanism found. **(d) done 2026-12-22** (§6.17), all three stages passed, `regex_lines`'s −2.2% at fifteen forks gone at twenty; the `ausearch` recheck it carried found S11(c)'s cost again, about 4% against S11(b), and S11(d) about half of it | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
 | **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
@@ -624,9 +626,9 @@ reading was partly wrong, and so were two of the code's own comments:
 
 | Method | Bytecodes | What the probe showed | Pinned |
 |---|---|---|---|
-| `Level.regexMatch` | 177 | inlined into `match` (hot) | at most 177 |
-| `Level.match` | 342 | compiled on its own, "hot method too big": it does not inline into the dispatch loop, as C30 assumed it must. It crossed 325 in design 51's steps 3f to 4e (289, then 338), and whether it inlined before is unprobed. What design 54 B2 measured is `regexMatch` inlining into it (its perfasm of design 54's base, at 338, shows `match` compiled on its own), and that holds | at most 342 |
-| `Level.partsMatch` | 303 | not hot on these rows | at most 325 |
+| `Level.regexMatch` (since S11(d) `Matching`'s) | 177 | inlined into `match` (hot) | at most 177 |
+| `Level.match` (since S11(d) `Matching`'s) | 342 | compiled on its own, "hot method too big": it does not inline into the dispatch loop, as C30 assumed it must. It crossed 325 in design 51's steps 3f to 4e (289, then 338), and whether it inlined before is unprobed. What design 54 B2 measured is `regexMatch` inlining into it (its perfasm of design 54's base, at 338, shows `match` compiled on its own), and that holds | at most 342 |
+| `Level.partsMatch` (since S11(d) `Matching`'s) | 303 | not hot on these rows | at most 325 |
 | `Level.bindCaptures` (since S11(c) `Winner`'s) | 568 | not inlined, as meant | more than 325 |
 | `Body.body` | 432 | "hot method too big"; its comment said the loop was kept under the size, untrue since at least 2026-12-06 (393) and since design 52 at 432; what the design needs is its arms inlining into it | at most 432 |
 | `Body.apply` | 335 | not inlined; its comment said it stays small enough to, true at 289 (design 50, 2026-12-06), crossed in design 51 steps 3f to 4e (313, then 328) | at most 335 |
@@ -1503,7 +1505,8 @@ has the two slowest forks of all (248 and 285); without them the shift is the sa
 stage (2) explains it: `ausearch_dispatch`, which shares its matcher, is +0.6%, and the only
 change to a hot path is a field load per winner. It is recorded as unexplained, about 2%, on
 one row. The owner ruled (2026-12-22) to commit, and to rerun `ausearch` against 7fb7533ff6 in
-S11(d)'s benchmark, which shows whether it lasts. The runs are in `benchmarks/2026-12-22-s11c/`.
+S11(d)'s benchmark, which shows whether it lasts. It did: §6.17 found it again, −3.8% at twenty forks a side in a
+fresh session, S11(d) recovering about half. The runs are in `benchmarks/2026-12-22-s11c/`.
 
 **Tests.** `TestWinner` (3: a slice within the content placed, anything else placed nowhere, a
 record's content its image, empty where it has none or is a value handed on). The rest of what a
@@ -1519,6 +1522,76 @@ naming `Level.bindCaptures`, and `image`'s value-handed-on arm untested. All wer
 **Gate.** Every Shapeshifter module's tests and Checkstyle (config, engine, regex, pipeline, the
 three formats, xmlbench) and `formatSeam`; the engine's again after the review's fixes (1,992
 tests).
+
+### 6.17 S11(d), built and measured (2026-12-22)
+
+**What moved.** Out of `Level`, into `Matching`, what a template matches and whether the end of
+its content decided it: `match`, `ranOut`, `regexMatch`, `patternMatch`, `partsMatch`,
+`patternPart`, `literal`, `take`, `seek`, `length` and `effective`, with the fields they own, the
+encoding in force and the two hit-end flags (`partsHitEnd`, `splitCutShort`), which now sit beside
+`ranOut`, their reader (C12). The bodies and their docs are their originals to the byte. `Run`
+builds the one `Matching` a run has and hands it to `Level`, which lost its encoding, and to
+`LaxLevel`, which asks it for `match`, `ranOut` and `effective` where it asked the level. The
+flags are written and read through that one object, as they were through the one level. `Level`
+is 818 lines, from 1,138, and keeps its doors, its loops, conditions (`holds`, `candidates`),
+`refilled`, `document` and `locate`.
+
+**Stage (1).** Every moved method is its old size to the byte (as the last instruction's offset:
+`match` 341, `regexMatch` 176, `partsMatch` 302, `ranOut` 190, `patternMatch` 126). Each call
+from the level's loops costs three bytes, a load of the `matching` field: `dispatchLevel` 684 to
+687, `classify` 333 to 336, `anyLevel` 529 to 532, `streamLevel` 694 to 700 (`match` and
+`ranOut`). `LaxLevel.take`, `search` and `searchingMatch` are their sizes, a load of `matching`
+where they loaded `level`. `TestMethodSizes` holds `Matching.regexMatch`, `match` and `partsMatch`
+where it held `Level`'s.
+
+**Stage (2).** `PrintInlining` on `regex_lines`, `ausearch_dispatch`, `win_sec` and
+`avro_users`, HEAD (S11(c), 7fb6677ca9) against S11(d), HEAD twice as the control. Every moved
+method meets its callers as it did, renamed and otherwise unchanged in all four rows: `match`
+"hot method too big", compiled on its own; `regexMatch` inlined into it where it was (and
+"already compiled into a big method" on `win_sec`, as before); `partsMatch` and `patternMatch`
+too big; `ranOut` and `effective` inlined; on `avro_users` the part verbs as they were (`take`
+and `length` inlined where hot, `literal`, `patternPart` and `seek` not). The loops differ only by
+their bytes, every verdict kept. The rest of each diff is the control's churn, of its size (21 to
+89 lines). The diffs are in `benchmarks/2026-12-22-s11d/inlining-diffs.txt`.
+
+**Stage (3).** Every run row, three rounds of five forks, the order alternated (ops/s, S11(d)
+against S11(c)): `apache_httpd` +0.6%, `ausearch` −0.0%, `ausearch_dispatch` +0.5%,
+`avro_users` +1.4%, `csv_header` +0.1%, `element_storm` +0.1%, `json_in_log_line` −0.2%,
+`json_native` +0.5%, `log_sessions` +0.2%, `progressive_text` −1.0%, `regex_lines` −2.2%,
+`win_sec` −0.6%, `win_sec_strict` +1.8%, `win_sec_xml` −0.1%, `xml_native` +0.1%. Only
+`regex_lines` agreed with itself in all three rounds (−2.8%, −2.8%, −1.1%), so it was run again
+at twenty forks a side in alternated tens: +1.5% (+1.0%, +1.9%). Over all 35 forks a side the
+medians are 852.7 and 849.9 ops/s, −0.3%, the rank statistic 0.53: noise. S11(d) is neutral.
+
+**`ausearch` again (§6.16).** As the owner ruled, `ausearch` at twenty forks a side, S11(b),
+S11(c) and S11(d) alternated in tens (the order reversed in the second): medians 378.1, 363.9
+and 371.6 ops/s. S11(c) against S11(b) is −3.8% (rank statistic 0.68), which reproduces in a
+fresh session what §6.16 found; S11(d) against S11(c) is +2.1% (0.41), and against S11(b)
+−1.7% (0.59). The fifteen-fork rounds above put S11(c) and S11(d) level on this row (368.0,
+367.9), so the 2% between them is within what this row moves; the shift from S11(b) is not, at
+two sessions running. Stage (2) has no mechanism for it: S11(c)'s moved methods kept their
+verdicts, and `ausearch_dispatch`, on the same matcher, did not move. It is recorded as an open
+cost of S11(c), about 2% to 4% on one row, for the owner. The runs are in
+`benchmarks/2026-12-22-s11d/`.
+
+**Tests.** None new: nothing is newly reachable, and the S11 row moves no test. `TestRun` builds
+its `Level` over a `Matching` as `Run` does. The review suggested a `TestMatching` pinning the
+`ranOut` contract directly (a truncated part, a cut-short delimiter token, the flag reset by the
+next sequence); it would be new coverage of old behaviour, left for the owner.
+
+**Reviewed.** An independent review found no behaviour change, having diffed the moved lines with
+their originals, checked that one `Matching` reaches every caller in main and test sources, and
+the construction order in `Run`. It found `exec`'s package doc still giving the binding of
+captures to `Level` (stale since S11(c)) and naming none of S11's classes, the pinned-sizes table
+and C12 here naming `Level`'s methods and flags, current-code references in designs 25, 38, 41
+and 50 (`Level.effective`, `partsMatch`, `length`, `seek`), a double blank line carried over,
+and a link in `Matching`'s class doc. All were fixed; dated measurement records that name
+`Level.match` (designs 31 to 54, §6 here, `benchmarks/points.md`) were left as history.
+
+**Gate.** Every Shapeshifter module's tests and Checkstyle (config, engine, regex, pipeline, the
+three formats, xmlbench) and `formatSeam`; the engine's again after the review's fixes (1,992
+tests). The engine's `javadoc` task fails in Gradle's configuration (a string cast to a list) on
+HEAD as here, and is not part of the gate.
 
 ## 7. Left alone
 

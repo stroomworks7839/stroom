@@ -47,7 +47,7 @@ class TestMethodSizes {
     /// with it: `win_sec` 6% to 10% down (design 54 B2).
     @Test
     void theRegexMatchStaysSmallEnoughToInlineIntoTheMatch() throws IOException {
-        assertThat(size(Level.class, "regexMatch")).isLessThanOrEqualTo(177);
+        assertThat(size(Matching.class, "regexMatch")).isLessThanOrEqualTo(177);
     }
 
     /// `match` is compiled on its own, `regexMatch` inlined into it, and growing it stopped that
@@ -55,13 +55,13 @@ class TestMethodSizes {
     /// instructions an operation (design 54 B2). It is at today's size, measured 2026-12-21.
     @Test
     void theMatchGrowsNoFurther() throws IOException {
-        assertThat(size(Level.class, "match")).isLessThanOrEqualTo(342);
+        assertThat(size(Matching.class, "match")).isLessThanOrEqualTo(342);
     }
 
     /// The match sequence's loop inlines into the match where it is hot (design 38 §8).
     @Test
     void thePartsLoopStaysUnderTheHotMethodSize() throws IOException {
-        assertThat(size(Level.class, "partsMatch")).isLessThanOrEqualTo(FREQ_INLINE_SIZE);
+        assertThat(size(Matching.class, "partsMatch")).isLessThanOrEqualTo(FREQ_INLINE_SIZE);
     }
 
     /// Binding the captures is kept out of the level's match loop on purpose: inlined, it

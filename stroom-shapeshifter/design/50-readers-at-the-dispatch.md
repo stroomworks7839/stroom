@@ -443,7 +443,7 @@ mode of records or a format it is refused, naming the mode and phase 2. The root
 through a forward `StreamSource`, which phase 2 hands to a configuration.
 
 **S16** is a length's `minus`, on a label or a variable, none fewer than 0, written only where it
-is not 0; `Level.length` takes it away, and a length below none fails the match as a negative one
+is not 0; `Matching.length` takes it away, and a length below none fails the match as a negative one
 did. The editor's part form spells it `len - 2` and reads it back, a name holding a minus sign of
 its own staying a name.
 
@@ -593,7 +593,7 @@ No new primitive is needed. Each move is one this design already has:
 | **Follow a chain of offsets** | the same, recursively, `apply-templates` within the dispatched template; the directive's `maxDepth` ends a chain that loops |
 
 **A slice is the jump, and a match never moves backwards.** Inside a match, `seek` stays
-forward-only, from the cursor or the match's start (`Level.seek`). Moving backwards means making
+forward-only, from the cursor or the match's start (`Matching.seek`). Moving backwards means making
 another slice and dispatching it, so every part of a match still reads one complete view (D37).
 Offsets that are relative to a header, as EXIF's are to the TIFF header, become offsets from 0
 once the header is sliced out, so an absolute `seek` inside the slice lands where the format

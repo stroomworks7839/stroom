@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit;
 /// per arm — with **real** work in the arms, so that the switch method's size can cross the
 /// JIT's hot-inline limit as the engine's resolver did. Fifteen numeric operations on a running
 /// accumulator; the dispatch sits in a helper the hot loop calls, so inlining budgets apply to it
-/// as they do to `Level.match` and `CompiledRefs.write`; arm counts of seven and
+/// as they do to `Matching.match` and `CompiledRefs.write`; arm counts of seven and
 /// fifteen; receiver mixes as an interpreter sees them.
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)

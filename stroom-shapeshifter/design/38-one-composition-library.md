@@ -370,7 +370,7 @@ independent writer rather than by one we wrote ourselves.
 as the standard library. Amended by design 39 §4 (D56, 2026-09-17): the level's loop has a third
 verb's arm, `read`.*
 
-*Amended by design 58 (2026-12-20, K17): "a one-part sequence is the regex arm alone" below holds for the pattern's compilation only. A sequence's pattern is matched anchored where the last part ended (`Level.partsMatch`), so a one-part sequence runs its pattern anchored at the cursor and never searches, unlike a single-pattern match (`docs/03-matches-and-conditions.md`, "Dispatch").*
+*Amended by design 58 (2026-12-20, K17): "a one-part sequence is the regex arm alone" below holds for the pattern's compilation only. A sequence's pattern is matched anchored where the last part ended (`Matching.partsMatch`), so a one-part sequence runs its pattern anchored at the cursor and never searches, unlike a single-pattern match (`docs/03-matches-and-conditions.md`, "Dispatch").*
 
 A match sequence compiles part by part: each `pattern` → the library's `Matcher` tree (a
 direct mapping, node for node, references resolved against the standard library) →

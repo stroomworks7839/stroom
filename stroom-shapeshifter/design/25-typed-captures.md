@@ -55,7 +55,7 @@ That is the whole design. What follows is where the tag comes from, who reads it
 
 | value | tag |
 |---|---|
-| a group of the current match — regex, delimiter, `All`, a progressive step | the template's *effective* encoding (`Level.effective`: its E3 override, else the run's) |
+| a group of the current match — regex, delimiter, `All`, a progressive step | the template's *effective* encoding (`Matching.effective`: its E3 override, else the run's) |
 | the output of a decode step — base64, hex, gzip, deflate — inside a progressive match | the same: the steps that follow already read those bytes under the template's encoding, so that is what they are |
 | a literal — `text`, a `RefPart.Text`, a default value, a function argument | UTF-8 (they are Java strings) |
 | a composite of parts (`Refs.resolve` for a condition, `CompiledRefs` for a body or a capture since phase 3), a key-value capture, a `Select` capture | UTF-8: parts are joined in their UTF-8 forms, as design 17 §3.1 says a multi-part expression is a string by construction |

@@ -153,7 +153,7 @@ match a byte — and a template that did not apply cost one to find out.
 
 **Engine: a bare `tag` part compiles to a byte compare.** `MatchCompiler.compileParts` spots
 a pattern part that is one literal — a `tag`, or a `Labelled(Tag)` with no cast — and emits
-`CompiledPart.Literal(bytes, group)`; `Level.partsMatch` compares the bytes at the cursor and
+`CompiledPart.Literal(bytes, group)`; `Matching.partsMatch` compares the bytes at the cursor and
 binds the label's group if there is one. The model is untouched: the configuration says
 `{"pattern": {"tag": "\b"}}` as before, round-trips as before, the UI sees the same tree
 — this is the graph making a "how" decision the compiler is entitled to, as it already does
