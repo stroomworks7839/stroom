@@ -1,0 +1,25 @@
+2026-12-22 14:58:51 built, base fffa0e6832
+2026-12-22 14:59:11 === inl win_sec base
+2026-12-22 14:59:17 === inl win_sec s11b
+2026-12-22 14:59:23 === inl win_sec base-ctl
+2026-12-22 14:59:28 === inl win_sec_xml base
+2026-12-22 14:59:54 === inl win_sec_xml s11b
+2026-12-22 15:00:00 === inl win_sec_xml base-ctl
+2026-12-22 15:00:06 === inl win_sec_strict base
+2026-12-22 15:00:11 === inl win_sec_strict s11b
+2026-12-22 15:00:17 === inl win_sec_strict base-ctl
+2026-12-22 15:00:43 === inl apache_httpd base
+2026-12-22 15:00:49 === inl apache_httpd s11b
+2026-12-22 15:01:35 === inl apache_httpd base-ctl
+2026-12-22 15:01:41 === inl avro_users base
+2026-12-22 15:01:46 === inl avro_users s11b
+2026-12-22 15:01:52 === inl avro_users base-ctl
+2026-12-22 15:01:58 === ten-r1-base
+2026-12-22 15:05:30   ok
+2026-12-22 15:06:10 === ten-r1-s11b
+2026-12-22 15:09:47   ok
+2026-12-22 15:10:27 === ten-r2-s11b
+2026-12-22 15:14:04   ok
+2026-12-22 15:14:44 === ten-r2-base
+2026-12-22 15:18:17   ok
+2026-12-22 15:18:17 S11B DONE

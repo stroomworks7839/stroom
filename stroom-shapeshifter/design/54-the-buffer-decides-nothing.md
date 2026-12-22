@@ -685,8 +685,9 @@ pipeline suites. None of the 22 DS3 configurations, run as legacy and as native,
   `ObjectServer` values the fixed configuration's golden has. A new test pins a tie going to list
   order, with the skip reported.
 
-**The pass** (`Level.laxMatch`), one method for content held whole (`laxLevel`) and for a stream
-(`laxStream`), both split out of the strict and lexer loops, which lose their lax bookkeeping
+**The pass** (`Level.laxMatch`; since design 55 S11 `LaxLevel.pass`), one method for content held
+whole (`laxLevel`, now `LaxLevel.dispatch`) and for a stream (`laxStream`, now `LaxLevel.stream`),
+both split out of the strict and lexer loops, which lose their lax bookkeeping
 (`everyAttemptDecides`, `searchedOut`, the refused-past-the-cursor retry):
 
 1. **At the cursor.** Every template is asked anchored at the cursor, in list order, and the

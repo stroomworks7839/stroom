@@ -91,10 +91,11 @@ public final class Run {
         // back to the level: built in turn, the level told its body once both exist
         final VarRegistry vars = new VarRegistry(compiled.names());
         final FrameTrace trace = new FrameTrace(instrument);
-        this.level = new Level(instrument, messages, vars, functions, encoding, trace,
-                new LevelReport(messages, encoding));
+        final LevelReport report = new LevelReport(messages, encoding);
+        this.level = new Level(instrument, messages, vars, functions, encoding, trace, report);
         this.body = new Body(compiled, instrument, messages, functions, encoding, vars, level);
-        this.level.runsBodiesWith(body);
+        this.level.runsWith(body, new LaxLevel(level, instrument, messages, vars, trace, report),
+                new RecordOffer(level, body, instrument, messages, vars, trace, report));
         this.watched = keepsWindow(instrument, compiled);
         this.messages.frames(trace::currentFrame);
     }

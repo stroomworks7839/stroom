@@ -201,9 +201,9 @@ class TestRun {
         final Level level = new Level(Instrument.NONE, messages, vars, null, compiled.encoding(),
                 new FrameTrace(Instrument.NONE), new LevelReport(messages, compiled.encoding()));
         final Body body = new Body(compiled, Instrument.NONE, messages, null, compiled.encoding(), vars, level);
-        level.runsBodiesWith(body);
+        level.runsWith(body, null, null);
 
-        assertThatThrownBy(() -> level.runsBodiesWith(body))
+        assertThatThrownBy(() -> level.runsWith(body, null, null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("already runs its bodies");
     }

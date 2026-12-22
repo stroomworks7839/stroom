@@ -88,6 +88,15 @@ class TestMethodSizes {
         assertThat(size(Body.class, "apply")).isLessThanOrEqualTo(335);
     }
 
+    /// A lax pass's search, and the match it builds, inline into the pass where they are hot: they
+    /// ended at bytecode 281 and 308 in `Level`, and at 303 and 310 once moved into [LaxLevel]
+    /// (design 55 S11), close to the hot-method size.
+    @Test
+    void theLaxSearchStaysUnderTheHotMethodSize() throws IOException {
+        assertThat(size(LaxLevel.class, "search")).isLessThanOrEqualTo(FREQ_INLINE_SIZE);
+        assertThat(size(LaxLevel.class, "searchingMatch")).isLessThanOrEqualTo(FREQ_INLINE_SIZE);
+    }
+
     // The bytecode length of the one method of that name the class declares
     private static int size(final Class<?> type, final String method) throws IOException {
         final byte[] bytes;

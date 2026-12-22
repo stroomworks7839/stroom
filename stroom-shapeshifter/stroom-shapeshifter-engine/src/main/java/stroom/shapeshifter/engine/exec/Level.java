@@ -52,7 +52,8 @@ import java.util.Arrays;
 /// first template that matches wins one match, and the choice re-opens from the first. Strict
 /// and lexer modes ask the anchored question (D36); the lexer takes the longest. A classify
 /// level runs every matching template once and consumes nothing; an `any` level searches
-/// a working copy and excises what it matches. Skipping is reported, never silent, by the run's
+/// a working copy and excises what it matches. A lax level is handed to the run's [LaxLevel], and a
+/// level of records to its [RecordOffer]. Skipping is reported, never silent, by the run's
 /// [LevelReport], and the frame tree a watched run sees is kept by its [FrameTrace]. What a
 /// counted match does — restarts its captures' lists on a first match (E19), reports a skipped prefix, sets the
 /// engine's counters — is one method the consuming modes share, and what a wanted match with
@@ -69,23 +70,11 @@ final class Level {
     private static final Class<CompiledConditions> CONDITIONS_LOADED = CompiledConditions.class;
 
     /// What `conditions` that read no group are decided against, before anything is matched: no groups.
-    private static final MatchResult NOTHING_MATCHED = MatchResult.nothing(1);
+    static final MatchResult NOTHING_MATCHED = MatchResult.nothing(1);
 
     /// The depth a stream root's document body runs at: above the root level, so that the levels
     /// it dispatches start at depth 0, as a byte root's do.
     private static final int ABOVE_THE_ROOT = -1;
-
-    /// How many starts past the cursor a lax pass's first round of searches covers; each round after
-    /// covers twice the one before, so a pass searches about what it skips, however long the skip. Small,
-    /// because short skips are the common ones and each search costs a little before it reads a byte:
-    /// 4 measured best over skips of 1 to 2,000 bytes before 20 templates that never match.
-    private static final int FIRST_SPAN = 4;
-
-    /// A lax template's [LaxPass#searchedTo] where it was not searched in the round.
-    private static final int NOT_SEARCHED = -1;
-
-    // Where a template that took nothing in a pass was noted, when it was not: no place in the input.
-    private static final long NOT_NOTED = Long.MIN_VALUE;
 
     private final Instrument instrument;
     // Told of each attempt: the instrument, or none where it asks not to be (design 56 L5), so that
@@ -103,8 +92,12 @@ final class Level {
     /// What the level says of what it could not match, skipped or was short of.
     private final LevelReport report;
     /// The body interpreter a winning match's body is handed to, told once by the run
-    /// ([#runsBodiesWith]), which builds the two and closes the cycle between them.
+    /// ([#runsWith]), which builds the two and closes the cycle between them.
     private Body body;
+    /// The lax strategy, which a lax level is handed to; told with the body.
+    private LaxLevel lax;
+    /// The records' strategy, which a level of records is handed to; told with the body.
+    private RecordOffer records;
 
     /// The run's encoding in force (design 32), which the level resolves each template's effective
     /// encoding against: the tag on every group it matches.
@@ -117,6 +110,15 @@ final class Level {
     // Where the splitter says whether the end cut short a token it tested: one array for the run
     private final boolean[] splitCutShort = new boolean[1];
 
+    /// A run's level, to be told its body and strategies ([#runsWith]) before the run starts.
+    ///
+    /// @param instrument the run's instrument, [Instrument#NONE] for an unwatched run
+    /// @param messages   the run's messages
+    /// @param vars       the run's variables
+    /// @param functions  the run's functions
+    /// @param encoding   the run's encoding in force
+    /// @param trace      the run's frame tree, built over the same instrument
+    /// @param report     what the run's levels say
     Level(final Instrument instrument,
           final MessageLog messages,
           final VarRegistry vars,
@@ -137,15 +139,20 @@ final class Level {
         this.report = report;
     }
 
-    /// Tell the level the body interpreter it hands a winning match's body to: the run's, built
-    /// after the level, which it is handed in turn. Told once, before the run starts.
+    /// Tell the level the body interpreter it hands a winning match's body to, and the strategies it
+    /// hands a lax level and a level of records to: the run's, built after the level, each handed
+    /// it in turn. Told once, before the run starts.
     ///
-    /// @param body the run's body interpreter
-    void runsBodiesWith(final Body body) {
+    /// @param body    the run's body interpreter
+    /// @param lax     the run's lax strategy
+    /// @param records the run's records' strategy
+    void runsWith(final Body body, final LaxLevel lax, final RecordOffer records) {
         if (this.body != null) {
             throw new IllegalStateException("The level already runs its bodies with another body");
         }
         this.body = body;
+        this.lax = lax;
+        this.records = records;
     }
 
     /// Dispatch one level — the templates of a mode — against one region of content.
@@ -217,7 +224,7 @@ final class Level {
             return;
         }
         if (dispatch == Dispatch.LAX) {
-            laxLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth, source, value);
+            lax.dispatch(templates, data, from, to, out, inputBase, ignoreErrors, depth, source, value);
             return;
         }
         // Strict and lexer levels ask the anchored question of every template: the mode
@@ -311,20 +318,28 @@ final class Level {
     /// instrumentation. One method because it is the hottest processing the engine does, and
     /// every dispatch mode must share its compiled form rather than carrying a copy each.
     ///
-    /// @param locateBase  the value such that `locateBase + match.matchStart()` is the
-    ///                    match's absolute input offset, or [Instrument#UNLOCATABLE]
+    /// @param candidate    the winner
+    /// @param match        its match
+    /// @param matchCount   its count, this match included
+    /// @param data         the content it matched in
+    /// @param cursor       where the pass started in `data`
+    /// @param locateBase   the value such that `locateBase + match.matchStart()` is the
+    ///                     match's absolute input offset, or [Instrument#UNLOCATABLE]
+    /// @param out          where its body writes
+    /// @param ignoreErrors the level's gate
+    /// @param depth        the level's depth
     /// @param reportSkips whether a skipped prefix earns a report — the ordered modes say so,
-    ///                    `any` never does, because DS3 gates the report on sequence order
-    private void processMatch(final CompiledTemplate candidate,
-                              final MatchResult match,
-                              final int matchCount,
-                              final byte[] data,
-                              final int cursor,
-                              final long locateBase,
-                              final Output out,
-                              final boolean ignoreErrors,
-                              final int depth,
-                              final boolean reportSkips) {
+    ///                     `any` never does, because DS3 gates the report on sequence order
+    void processMatch(final CompiledTemplate candidate,
+                      final MatchResult match,
+                      final int matchCount,
+                      final byte[] data,
+                      final int cursor,
+                      final long locateBase,
+                      final Output out,
+                      final boolean ignoreErrors,
+                      final int depth,
+                      final boolean reportSkips) {
         if (depth == 0) {
             functions.countRecord();
         }
@@ -362,12 +377,19 @@ final class Level {
     /// An eater's win: the body runs, its content empty or not — often to say what was swallowed —
     /// and nothing counts. An eater opens no frame, so what its body says is placed where it matched
     /// (design 53 W3).
-    private void processEater(final CompiledTemplate candidate,
-                              final MatchResult match,
-                              final Output out,
-                              final long locateBase,
-                              final boolean ignoreErrors,
-                              final int depth) {
+    ///
+    /// @param candidate    the eater
+    /// @param match        its match
+    /// @param out          where its body writes
+    /// @param locateBase   where its match lies in the input, or [Instrument#UNLOCATABLE]
+    /// @param ignoreErrors the level's gate
+    /// @param depth        the level's depth
+    void processEater(final CompiledTemplate candidate,
+                      final MatchResult match,
+                      final Output out,
+                      final long locateBase,
+                      final boolean ignoreErrors,
+                      final int depth) {
         final TypedValue swallowed = content(candidate, match);
         final long outerPlace = messages.about(locate(locateBase, match.matchStart()));
         enter(candidate);
@@ -380,7 +402,9 @@ final class Level {
     /// Enter a template's execution: its declarations come into being, unset (design 35 §4).
     /// Only a template that declares pays anything — the field templates of a record push
     /// nothing — and what an entry costs is an index and a few array writes per declared name.
-    private void enter(final CompiledTemplate candidate) {
+    ///
+    /// @param candidate the template entered
+    void enter(final CompiledTemplate candidate) {
         if (candidate.declared().length > 0) {
             vars.push(candidate.declared(), candidate.initial());
             // Its parameters are among them, at their defaults; the apply's arguments set them
@@ -389,7 +413,9 @@ final class Level {
     }
 
     /// Leave it: every declared name restores to what it held outside, which was unset.
-    private void exit(final CompiledTemplate candidate) {
+    ///
+    /// @param candidate the template left, the one last entered
+    void exit(final CompiledTemplate candidate) {
         if (candidate.declared().length > 0) {
             vars.pop();
         }
@@ -450,7 +476,7 @@ final class Level {
                              final Dispatch dispatch,
                              final int depth) {
         if (dispatch == Dispatch.LAX) {
-            laxStream(templates, window, out, ignoreErrors, depth);
+            lax.stream(templates, window, out, ignoreErrors, depth);
             return;
         }
 
@@ -562,14 +588,18 @@ final class Level {
         report.streamEnded(templates, counts, allowed, ignoreErrors, window, begun, window.place());
     }
 
-    // A pass the window's end decided: refilled, to be judged again against more, where the window can
-    // grow (design 54 §5.2); else the window is full, with nothing to compact away, or holds the input's
-    // end, and the pass stands. The probe byte settles which, since the window can fill exactly to its
-    // capacity without seeing the end, and costs nothing once the end is seen. Where input remains the
-    // record is larger than the window: FATAL, whatever ignore-errors says, since the next window would
-    // begin inside the record; ignore-errors is for skipping past something, not for having nowhere to go
-    // (design 23 §5.1, design 54 Q5).
-    private boolean refilled(final CompiledTemplate decided, final InputWindow window) {
+    /// A pass the window's end decided: refilled, to be judged again against more, where the window can
+    /// grow (design 54 §5.2); else the window is full, with nothing to compact away, or holds the input's
+    /// end, and the pass stands. The probe byte settles which, since the window can fill exactly to its
+    /// capacity without seeing the end, and costs nothing once the end is seen. Where input remains the
+    /// record is larger than the window: FATAL, whatever ignore-errors says, since the next window would
+    /// begin inside the record; ignore-errors is for skipping past something, not for having nowhere to go
+    /// (design 23 §5.1, design 54 Q5).
+    ///
+    /// @param decided the template the end decided, which the FATAL names
+    /// @param window  the level's window
+    /// @return true where the window was refilled and the pass is to be asked again
+    boolean refilled(final CompiledTemplate decided, final InputWindow window) {
         if (window.canGrow()) {
             window.refill();
             return true;
@@ -587,386 +617,6 @@ final class Level {
         throw new AbortRun();
     }
 
-    // A lax level over content held whole: dispatch()'s loop, each pass's winner chosen by laxMatch.
-    private void laxLevel(final CompiledTemplate[] templates,
-                          final byte[] data,
-                          final int from,
-                          final int to,
-                          final Output out,
-                          final long inputBase,
-                          final boolean ignoreErrors,
-                          final int depth,
-                          final ByteSource source,
-                          final TypedValue value) {
-        final int[] counts = new int[templates.length];
-        final boolean[] allowed = candidates(templates);
-        final long parentMatch = vars.frames().savedMatch();
-        final LaxPass pass = new LaxPass(new TookNothing(templates));
-        int cursor = from;
-        while (cursor < to) {
-            final long locateBase = locate(inputBase, cursor - from);
-            // A value template takes the value whole, so only while nothing of it is eaten
-            final MatchResult match = laxMatch(templates, allowed, counts, pass, data, cursor, to, source,
-                    cursor == from ? value : null, parentMatch, out, depth, locateBase, false, false);
-            foundNothing(pass, match, cursor);
-            if (match == null) {
-                break;
-            }
-            cursor += takeLax(templates, pass.winner, counts, match, data, cursor, locateBase, out,
-                    ignoreErrors, depth);
-        }
-        report.levelEnded(templates, counts, allowed, ignoreErrors, data, cursor, to, locate(inputBase, 0),
-                locate(inputBase, cursor - from));
-    }
-
-    // A lax level over a stream: streamLevel()'s loop, each pass's winner chosen by laxMatch, which says
-    // which template, if any, the window's end decided; the pass is then judged as streamLevel judges one.
-    private void laxStream(final CompiledTemplate[] templates,
-                           final InputWindow window,
-                           final Output out,
-                           final boolean ignoreErrors,
-                           final int depth) {
-        final int[] counts = new int[templates.length];
-        final boolean[] allowed = candidates(templates);
-        final long parentMatch = vars.frames().savedMatch();
-        final long begun = window.place();
-        trace.enterLevel(depth, begun);
-        final LaxPass pass = new LaxPass(new TookNothing(templates));
-        while (!window.isEmpty() || window.belowHalf()) {
-            if (window.belowHalf()) {
-                // W12's refill, as streamLevel's
-                window.refill();
-                if (window.isEmpty()) {
-                    break;
-                }
-            }
-            final int start = window.start();
-            final long locateBase = window.place();
-            final MatchResult match = laxMatch(templates, allowed, counts, pass, window.bytes(), start,
-                    window.filled(), window.source(), null, parentMatch, out, depth, locateBase,
-                    !window.ended(), window.canGrow());
-            if (pass.decided >= 0 && refilled(templates[pass.decided], window)) {
-                // Nothing to forget: what the pass noted at the cursor it notes again when asked
-                // again, as it returned once the window's end decided a template, before any after
-                // it; what its searches found is noted only once a pass stands (foundNothing)
-                continue;
-            }
-            foundNothing(pass, match, start);
-            if (match == null) {
-                // Nothing matches in the window, and more input would change nothing
-                break;
-            }
-            window.consume(takeLax(templates, pass.winner, counts, match, window.bytes(), start, locateBase,
-                    out, ignoreErrors, depth));
-        }
-        report.streamEnded(templates, counts, allowed, ignoreErrors, window, begun, window.place());
-    }
-
-    /// One lax pass (design 54 Q2): the match that starts earliest wins, a tie to the template listed
-    /// first. Every template is asked at the cursor first, in list order. Then those that search are
-    /// asked for their first match past it, in rounds over spans of starts that double: the first match
-    /// accepted in a round bounds the searches after it to the starts before it, where they could still
-    /// win, so the earliest start wins and a pass searches about what it skips rather than what the
-    /// content holds. A template whose first match its conditions refuse is out of the pass (design 51
-    /// M18).
-    ///
-    /// Where the content may go on past `to`, the pass also says which template, if any, the end
-    /// decided ([LaxPass#decided]): one whose read of a start that could still win examined the end, or
-    /// whose match from one reached it.
-    ///
-    /// @param pass       where the pass leaves its winner and the template the end decided, and what
-    ///                   it keeps of each template between its rounds
-    /// @param locateBase the content's input offset at the cursor, or [Instrument#UNLOCATABLE]
-    /// @param unended    whether the content may go on past `to`: a stream window short of the input's
-    ///                   end
-    /// @param regrows    whether the window can grow: a pass the end decided is then judged again
-    ///                   against more, and nothing more of this one is worth asking
-    /// @return the winner's match, or null where nothing matches or the end decided a window that grows
-    private MatchResult laxMatch(final CompiledTemplate[] templates,
-                                 final boolean[] allowed,
-                                 final int[] counts,
-                                 final LaxPass pass,
-                                 final byte[] data,
-                                 final int cursor,
-                                 final int to,
-                                 final ByteSource source,
-                                 final TypedValue whole,
-                                 final long parentMatch,
-                                 final Output out,
-                                 final int depth,
-                                 final long locateBase,
-                                 final boolean unended,
-                                 final boolean regrows) {
-        pass.winner = -1;
-        pass.decided = -1;
-        // Every template's, as a winner at the cursor ends the loop below before it reaches them all; only
-        // a search notes one, and most passes win at the cursor, so a pass without one has none to clear
-        if (pass.searchFoundNothing) {
-            Arrays.fill(pass.foundNothingAt, NOT_SEARCHED);
-            pass.searchFoundNothing = false;
-        }
-        int searching = 0;
-        for (int i = 0; i < templates.length; i++) {
-            pass.searches[i] = false;
-            if (allowed != null && !allowed[i]) {
-                continue;
-            }
-            final CompiledTemplate candidate = templates[i];
-            final int maxMatch = candidate.maxMatch();
-            if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch) {
-                continue;
-            }
-            final CompiledConditions conditions = candidate.conditions();
-            if (conditions != null && conditions.early()
-                && !holds(conditions, NOTHING_MATCHED, counts[i] + 1, parentMatch, out, depth)) {
-                continue;
-            }
-            final long timing = attempts.startTiming();
-            MatchResult attempt = match(candidate, data, cursor, to, true, source, whole);
-            final boolean matched = attempt != null;
-            // A match taking the content to its end is the end's to decide, as under strict
-            if (unended && pass.decided < 0 && (matched && cursor + attempt.advance() == to || ranOut(candidate))) {
-                pass.decided = i;
-                if (regrows) {
-                    return null;
-                }
-            }
-            if (matched && attempt.advance() == 0) {
-                pass.nothing.note(i, locateBase);
-                attempt = null;
-            } else if (matched && conditions != null && !conditions.early()
-                && !holds(conditions, attempt, counts[i] + 1, parentMatch, out, depth)) {
-                attempt = null;
-            }
-            trace.attempted(depth, candidate.template().id(), timing, attempt != null, locateBase, cursor);
-            if (attempt != null) {
-                pass.winner = i;
-                return attempt;
-            }
-            // Its first match refused at the cursor, a template is done with the pass
-            if (!matched && searches(candidate)) {
-                pass.searches[i] = true;
-                searching++;
-            }
-        }
-        MatchResult best = null;
-        int from = cursor + 1;
-        long span = FIRST_SPAN;
-        while (searching > 0 && best == null && from <= to) {
-            final int last = (int) Math.min(from + span - 1, to);
-            for (int i = 0; i < templates.length; i++) {
-                pass.searchedTo[i] = NOT_SEARCHED;
-                if (!pass.searches[i]) {
-                    continue;
-                }
-                // Once a match is found, a template after it can win only by starting before it
-                final int lastStart = best == null
-                        ? last
-                        : cursor + best.matchStart() - 1;
-                if (lastStart < from) {
-                    continue;
-                }
-                final MatchResult found = laxSearch(templates[i], counts[i], pass, i, data, cursor, from, lastStart,
-                        to, source, parentMatch, out, depth, locateBase);
-                if (found != null) {
-                    pass.winner = i;
-                    best = found;
-                } else if (pass.matched) {
-                    pass.searches[i] = false;
-                    searching--;
-                }
-            }
-            if (unended && pass.decided < 0) {
-                pass.decided = roundDecided(templates, pass, data, cursor, from, to,
-                        best == null ? Integer.MAX_VALUE : cursor + best.matchStart());
-                if (pass.decided >= 0 && regrows) {
-                    return null;
-                }
-            }
-            from = last + 1;
-            span *= 2;
-        }
-        return best;
-    }
-
-    // A searching template asked for its first match starting from `from` to `lastStart`: the match if
-    // its conditions accept it, else null. The pass is told whether the pattern matched, and how far
-    // the template's reads count and whether they examined the content's end or its match reached it.
-    private MatchResult laxSearch(final CompiledTemplate candidate,
-                                  final int count,
-                                  final LaxPass pass,
-                                  final int index,
-                                  final byte[] data,
-                                  final int cursor,
-                                  final int from,
-                                  final int lastStart,
-                                  final int to,
-                                  final ByteSource source,
-                                  final long parentMatch,
-                                  final Output out,
-                                  final int depth,
-                                  final long locateBase) {
-        final long timing = attempts.startTiming();
-        MatchResult found = searchingMatch(candidate, data, cursor, from, lastStart, to, source);
-        pass.matched = found != null;
-        // A search reads no start past its first match's
-        pass.searchedTo[index] = pass.matched
-                ? cursor + found.matchStart()
-                : lastStart;
-        pass.reachedEnd[index] = pass.matched && cursor + found.advance() == to || matcherOf(candidate).hitEnd();
-        final CompiledConditions conditions = candidate.conditions();
-        if (found != null && found.advance() == 0) {
-            // Past the cursor, but its advance group ends at it: it takes nothing, as one at the cursor.
-            // Said only of a pass that stands, and only where it could have won (`foundNothing`)
-            pass.foundNothingAt[index] = cursor + found.matchStart();
-            pass.searchFoundNothing = true;
-            pass.foundNothingPlace[index] = locate(locateBase, found.matchStart());
-            found = null;
-        } else if (found != null && conditions != null && !conditions.early()
-            && !holds(conditions, found, count + 1, parentMatch, out, depth)) {
-            found = null;
-        }
-        final int at = pass.matched
-                ? pass.searchedTo[index]
-                : from;
-        trace.attempted(depth, candidate.template().id(), timing, found != null, locate(locateBase, at - cursor), at);
-        return found;
-    }
-
-    // A lax pass that stands says what took nothing in it: at the cursor, and found by a search at a
-    // start that could have won, before the winner's or at it from a template listed before it. One
-    // found past the winner was never in contention, and what its search read there may have been the
-    // window's end.
-    private void foundNothing(final LaxPass pass, final MatchResult match, final int cursor) {
-        if (pass.searchFoundNothing) {
-            final int winnerAt = match == null
-                    ? Integer.MAX_VALUE
-                    : cursor + match.matchStart();
-            for (int i = 0; i < pass.foundNothingAt.length; i++) {
-                final int at = pass.foundNothingAt[i];
-                if (at != NOT_SEARCHED && (at < winnerAt || at == winnerAt && i < pass.winner)) {
-                    pass.nothing.note(i, pass.foundNothingPlace[i]);
-                }
-            }
-        }
-        pass.nothing.say(messages);
-    }
-
-    // Of the templates searched in a round, the first the content's end decided, or -1: one whose read
-    // of a start that could still win examined the end, or whose match from one reached it. A start can
-    // win up to `bestAt`, the round's winning start; with no winner, any start can. A template listed
-    // after the winner was searched only before it, so a tie needs no telling apart. A template whose
-    // search ran past the winner's start, finding nothing up to it, is asked again of the starts up to
-    // it alone.
-    private static int roundDecided(final CompiledTemplate[] templates,
-                                    final LaxPass pass,
-                                    final byte[] data,
-                                    final int cursor,
-                                    final int from,
-                                    final int to,
-                                    final int bestAt) {
-        for (int i = 0; i < templates.length; i++) {
-            if (pass.searchedTo[i] == NOT_SEARCHED || !pass.reachedEnd[i]) {
-                continue;
-            }
-            if (pass.searchedTo[i] <= bestAt) {
-                return i;
-            }
-            if (bestAt >= from) {
-                final ByteMatcher matcher = matcherOf(templates[i]);
-                matcher.search(data, cursor, from, bestAt, to);
-                if (matcher.hitEnd()) {
-                    return i;
-                }
-            }
-        }
-        return -1;
-    }
-
-    // A searching template's first match starting from `from` to `lastStart`, the content still
-    // beginning at the cursor, so that look-behind and anchors see what a search from the cursor sees.
-    // The groups are built as regexMatch() and patternMatch() build them; those take the region's start
-    // as the search's and stay as they are, for match()'s inlining (design 54 B2).
-    private MatchResult searchingMatch(final CompiledTemplate candidate,
-                                       final byte[] data,
-                                       final int cursor,
-                                       final int from,
-                                       final int lastStart,
-                                       final int to,
-                                       final ByteSource source) {
-        final CompiledMatch.Pattern pattern = candidate.match() instanceof final CompiledMatch.Pattern tree
-                ? tree
-                : null;
-        final CompiledMatch.Regex regex = pattern != null ? pattern.regex() : (CompiledMatch.Regex) candidate.match();
-        final ByteMatcher matcher = regex.matcher();
-        if (!matcher.search(data, cursor, from, lastStart, to)) {
-            return null;
-        }
-        final Encoding encoding = effective(candidate);
-        final int groupCount = regex.pattern().groupCount() + 1;
-        final TypedValue[] groups = new TypedValue[groupCount];
-        for (int i = 0; i < groupCount; i++) {
-            if (matcher.matchedGroup(i)) {
-                groups[i] = source.slice(matcher.start(i), matcher.end(i), encoding);
-            }
-        }
-        if (pattern != null && pattern.anyCast()) {
-            for (int i = 1; i < groupCount; i++) {
-                final BinaryCast cast = pattern.cast(i);
-                if (cast != null && matcher.matchedGroup(i)) {
-                    groups[i] = BinaryCasts.apply(cast, groups[i], matcher.start(i) - matcher.start());
-                }
-            }
-        }
-        int end = matcher.end();
-        if (regex.advance() > 0 && regex.advance() < groupCount && matcher.matchedGroup(regex.advance())) {
-            end = matcher.end(regex.advance());
-        }
-        return new MatchResult(groups, end - cursor, matcher.start() - cursor);
-    }
-
-    // Whether a template searches under lax, past the cursor: a regex or a pattern tree, unless its pattern
-    // is anchored to the content's start, whose search is the question already asked at the cursor.
-    // Everything else matches at the cursor under every dispatch.
-    private static boolean searches(final CompiledTemplate template) {
-        return switch (template.match()) {
-            case final CompiledMatch.Regex regex -> regex.anchoring() != Anchoring.ANCHORED;
-            case final CompiledMatch.Pattern pattern -> pattern.regex().anchoring() != Anchoring.ANCHORED;
-            default -> false;
-        };
-    }
-
-    // The matcher of a template that searches.
-    private static ByteMatcher matcherOf(final CompiledTemplate template) {
-        return template.match() instanceof final CompiledMatch.Pattern pattern
-                ? pattern.regex().matcher()
-                : ((CompiledMatch.Regex) template.match()).matcher();
-    }
-
-    // A lax winner taken, as dispatch() and streamLevel() take theirs: an eater advances without
-    // counting, anything else counts and runs. Returns how far the cursor moves.
-    private int takeLax(final CompiledTemplate[] templates,
-                        final int winner,
-                        final int[] counts,
-                        final MatchResult match,
-                        final byte[] data,
-                        final int cursor,
-                        final long locateBase,
-                        final Output out,
-                        final boolean ignoreErrors,
-                        final int depth) {
-        final CompiledTemplate candidate = templates[winner];
-        final Template template = candidate.template();
-        if (candidate.consume()) {
-            report.skipped(template, match, data, cursor, locateBase, ignoreErrors);
-            processEater(candidate, match, out, locateBase, ignoreErrors, depth);
-            return match.advance();
-        }
-        counts[winner]++;
-        processMatch(candidate, match, counts[winner], data, cursor, locateBase, out, ignoreErrors, depth, true);
-        return match.advance();
-    }
-
     /// An `any` level — DS3's `matchOrder="any"` (E18): templates search
     /// a working copy of the content, and a match is **excised** — the span is removed and
     /// the pieces either side close up — rather than the cursor moving past it. The prefix a
@@ -977,14 +627,14 @@ final class Level {
     /// excision nothing can be located in the input any more — positions in a stitched buffer
     /// point at nothing — so attribution goes dark rather than lying.
     private void anyLevel(final CompiledTemplate[] templates,
-                         final byte[] data,
-                         final int from,
-                         final int to,
-                         final Output out,
-                         final long inputBase,
-                         final boolean ignoreErrors,
-                         final int depth,
-                         final TypedValue value) {
+                          final byte[] data,
+                          final int from,
+                          final int to,
+                          final Output out,
+                          final long inputBase,
+                          final boolean ignoreErrors,
+                          final int depth,
+                          final TypedValue value) {
         final byte[] work = Arrays.copyOfRange(data, from, to);
         // The working buffer is compacted in place as templates eat from it, so a group over
         // it would be overwritten under a slice: this level's groups are copies whatever the
@@ -1073,15 +723,15 @@ final class Level {
     /// consuming template runs its body uncounted. Nothing is left unmatched, since nothing is
     /// taken.
     private void classify(final CompiledTemplate[] templates,
-                         final byte[] data,
-                         final int from,
-                         final int to,
-                         final Output out,
-                         final long inputBase,
-                         final boolean ignoreErrors,
-                         final int depth,
-                         final ByteSource source,
-                         final TypedValue value) {
+                          final byte[] data,
+                          final int from,
+                          final int to,
+                          final Output out,
+                          final long inputBase,
+                          final boolean ignoreErrors,
+                          final int depth,
+                          final ByteSource source,
+                          final TypedValue value) {
         // The parent's place once on the way in, as every mode: read after an earlier sibling's
         // match, it would be that sibling's (design 51 M10).
         final boolean[] allowed = candidates(templates);
@@ -1167,7 +817,8 @@ final class Level {
         // parent's count, not this level's last
         final long parentMatch = vars.frames().savedMatch();
         try {
-            offerLevel(templates, level, records, data, from, out, inputBase, ignoreErrors, depth, dispatch, mode);
+            this.records.offer(templates, level, records, data, from, out, inputBase, ignoreErrors, depth, dispatch,
+                    mode);
         } catch (final MatchLimitException e) {
             throw outOfSteps(mode, e);
         } finally {
@@ -1176,188 +827,24 @@ final class Level {
         }
     }
 
-    /// [#offer] within the place its level keeps (design 51 M10).
-    private void offerLevel(final CompiledTemplate[] templates,
-                            final RecordLevel level,
-                            final Records records,
-                            final byte[] data,
-                            final int from,
-                            final Output out,
-                            final long inputBase,
-                            final boolean ignoreErrors,
-                            final int depth,
-                            final Dispatch dispatch,
-                            final String mode) {
-        trace.enterLevel(depth, inputBase);
-        final int[] counts = new int[templates.length];
-        final int[][] indexes = level.indexes();
-        final int[] at = level.at();
-        // One array for the reading and one for each template that copies out of it, every record
-        // refilling them: the reader clears what it does not fill, and captures take the values
-        // out, never the arrays.
-        final TypedValue[] union = new TypedValue[level.width()];
-        final TypedValue[][] groups = new TypedValue[templates.length][];
-        final MatchResult[] matches = new MatchResult[templates.length];
-        for (int i = 0; i < templates.length; i++) {
-            if (indexes[i] != null) {
-                groups[i] = indexes[i] == RecordLevel.SAME ? union : new TypedValue[indexes[i].length];
-                matches[i] = new MatchResult(groups[i], 0, 0);
-            }
-        }
-        // The parent's count, which each record's conditions read, and which the records before
-        // it and their nested levels overwrite
-        final long parentMatch = vars.frames().savedMatch();
-        // The record templates that can still take a record: none left, the reading stops, as one
-        // template's reading stopped at its max-match before the read moved to the dispatch
-        boolean limited = false;
-        int open = 0;
-        // One that counts its parent's matches and is not at this one is no candidate for any record
-        final long parentPlace = vars.frames().parentPlace();
-        for (int i = 0; i < templates.length; i++) {
-            if (indexes[i] != null && atParentMatch(templates[i], parentPlace)) {
-                limited = true;
-                if (templates[i].consume() || templates[i].maxMatch() != 0) {
-                    open++;
-                }
-            }
-        }
-        int ordinal = 0;
-        int untaken = 0;
-        int firstUntaken = 0;
-        long stuckAt = Records.NOWHERE;
-        // Copying through, the reading goes on to the end: what follows the last record taken is copied
-        while (!limited || open > 0 || level.passes()) {
-            // The pick the record is at, whose paths alone it is offered to
-            final int pick = records.next(union);
-            if (pick == Records.END) {
-                break;
-            }
-            if (pick == Records.PASSED) {
-                // What lies around and between the records, copied through as it is read (design 52 §10.3)
-                final Verbatim passed = records.verbatim();
-                body.structure(() -> passed.writeTo(out.sink()), "copying through into mode", throughMode(mode));
-                continue;
-            }
-            ordinal++;
-            // The reader counts from the stream's start, which is the region's
-            final long start = records.start();
-            final int index = indexOf(start, data, from);
-            final long inputOffset = start == Records.NOWHERE
-                    ? Instrument.UNLOCATABLE
-                    : locate(inputBase, start);
-            if (pick < 0) {
-                if (start != Records.NOWHERE && start == stuckAt) {
-                    messages.add(new Message(Severity.ERROR, Template.modeName(mode, true)
-                            + " could not read past a record that cannot be read: its reader stays where it"
-                            + " is, so no more is read."), inputOffset);
-                    break;
-                }
-                unreadable(templates, level, records, inputBase, ignoreErrors, mode);
-                stuckAt = start;
-                continue;
-            }
-            stuckAt = Records.NOWHERE;
-            boolean taken = false;
-            for (int i = 0; i < templates.length; i++) {
-                if (at[i] != pick) {
-                    continue;
-                }
-                final CompiledTemplate candidate = templates[i];
-                final int maxMatch = candidate.maxMatch();
-                // Past its maximum, or not at its parent's place, it is no candidate: not tried, not traced
-                if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch
-                    || !atParentMatch(candidate, parentPlace)) {
-                    continue;
-                }
-                final long timing = attempts.startTiming();
-                fill(union, indexes[i], groups[i]);
-                final MatchResult match = matches[i];
-                // Group 0 is the record (design 52 F3); its text is the reader's to say
-                match.image(records.image());
-                match.verbatim(records.verbatim());
-                final boolean takes = candidate.conditions() == null
-                                      || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out, depth);
-                trace.attempted(depth, candidate.template().id(), timing, takes, inputOffset, index);
-                if (!takes) {
-                    continue;
-                }
-                taken = true;
-                // What the body dispatches is placed from the record, and only when the record's
-                // image is the input's own bytes where the reader says the record lies: a serialised
-                // image, or none, is no part of the input to point into (design 18 §7 G2).
-                final long base = inInput(match, data, index) ? inputOffset : Instrument.UNLOCATABLE;
-                if (candidate.consume()) {
-                    enter(candidate);
-                    body.body(candidate.body(), match, 1, image(match), out, base, ignoreErrors, depth);
-                    exit(candidate);
-                } else {
-                    counts[i]++;
-                    processRecord(candidate, match, counts[i], records, inputOffset, base, out, ignoreErrors,
-                            depth);
-                    if (maxMatch >= 0 && counts[i] == maxMatch) {
-                        open--;
-                    }
-                }
-                if (dispatch != Dispatch.CLASSIFY) {
-                    break;
-                }
-            }
-            if (!taken && level.passes()) {
-                // Copied as it stood, as XSLT copies a node no template matches: no record left behind
-                untaken(records, out, mode);
-            } else if (!taken && untaken++ == 0) {
-                firstUntaken = ordinal;
-            }
-        }
-        final boolean[] allowed = new boolean[templates.length];
-        for (int i = 0; i < templates.length; i++) {
-            allowed[i] = atParentMatch(templates[i], parentPlace);
-        }
-        report.recordsEnded(templates, counts, allowed, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0,
-                firstUntaken, mode);
-    }
-
-    /// A record no template took, copying through: written as it stood. Its events were kept where a
-    /// template at its pick might leave it (design 52 §10.3); one kept by none, which no template at
-    /// its pick can leave, is not asked for.
-    private void untaken(final Records records, final Output out, final String mode) {
-        final Verbatim kept = records.verbatim();
-        if (kept == null) {
-            throw new IllegalStateException(Template.modeName(mode, true) + " left a record untaken that was not kept"
-                                            + " to copy through");
-        }
-        body.structure(() -> kept.writeTo(out.sink()), "copying through into mode", throughMode(mode));
-    }
-
-    // The mode copied through into, as a structure message names it
-    private static String throughMode(final String mode) {
-        return mode == null ? "#default" : mode;
-    }
-
-    /// A template's groups filled from the union, where they are not the union's own array.
-    private static void fill(final TypedValue[] union, final int[] indexes, final TypedValue[] groups) {
-        if (indexes == RecordLevel.SAME) {
-            return;
-        }
-        for (int group = 0; group < indexes.length; group++) {
-            groups[group] = union[indexes[group]];
-        }
-    }
-
     /// Whether a template's `conditions` hold for what it matched (design 51 §6.3): its `let` run, its
     /// names its own and unset again once it is decided, and its test read with the parent's count in
     /// scope. The match frame is put back as it was, so a body after it reads
     /// the count the last winner left.
     ///
+    /// @param conditions  the template's conditions
     /// @param match       what the template matched, or [#NOTHING_MATCHED] for conditions decided first
     /// @param matchCount  the count the match would have, were it taken
     /// @param parentMatch the parent's match frame, as [Frames#savedMatch] gave it at the level's start
-    private boolean holds(final CompiledConditions conditions,
-                          final MatchResult match,
-                          final int matchCount,
-                          final long parentMatch,
-                          final Output out,
-                          final int depth) {
+    /// @param out         where the `let` would write, which it does not
+    /// @param depth       the level's depth
+    /// @return whether they hold
+    boolean holds(final CompiledConditions conditions,
+                  final MatchResult match,
+                  final int matchCount,
+                  final long parentMatch,
+                  final Output out,
+                  final int depth) {
         // The frame as the last winner left it is put back: deciding conditions changes nothing
         final long current = vars.frames().savedMatch();
         vars.frames().restoreMatch(parentMatch);
@@ -1375,80 +862,29 @@ final class Level {
         return holds;
     }
 
-    /// A record that could not be read, in a level of one reading: said as [#unreadable] says it,
-    /// naming the one template that reads records where the mode has one, and the mode where it has
-    /// more; gated by the level, or by every template that would have been offered the record.
-    private void unreadable(final CompiledTemplate[] templates,
-                            final RecordLevel level,
-                            final Records records,
-                            final long inputBase,
-                            final boolean ignoreErrors,
-                            final String mode) {
-        // Gated by the templates only where there are some to gate it: a mode of named templates
-        // alone has none that would have been offered the record
-        boolean any = false;
-        boolean all = true;
-        for (int i = 0; i < templates.length; i++) {
-            if (level.indexes()[i] != null) {
-                any = true;
-                all &= templates[i].template().ignoreErrors();
-            }
-        }
-        final boolean gated = ignoreErrors || any && all;
-        final String where = inputBase > 0 && inputBase < Instrument.UNLOCATABLE
-                ? "; the content starts at input byte " + inputBase
-                : "";
-        final String who = level.reads() == null ? Template.modeName(mode, true) : "Template '" + level.reads() + "'";
-        final String said = who + " could not read a record: " + records.problem() + where;
-        if (gated) {
-            messages.add(new Message(Severity.ERROR, said));
-            return;
-        }
-        messages.add(new Message(Severity.FATAL, said));
-        throw new AbortRun();
-    }
-
-    /// Where a record lies in the array the reading is over: a reader counts from the stream's start,
-    /// and a stream's offsets may pass 2 GiB (design 50 step 3a), where no array reaches.
-    ///
-    /// @param at   the record's offset from the region's start, or [Records#NOWHERE]; no offset below 0, a
-    ///             reader's fault, lies in it
-    /// @param data the array the region lies in, or null where it lies in none
-    /// @param from where the region starts in it
-    /// @return the record's index in the array, or [Instrument#NOT_A_SLICE] where it lies in none
-    private static int indexOf(final long at, final byte[] data, final int from) {
-        return at < 0 || data == null || at > data.length - from
-                ? Instrument.NOT_A_SLICE
-                : (int) (from + at);
-    }
-
-    /// Whether a record's image is the input's own bytes, where the reader says the record lies.
-    ///
-    /// @param index where the record lies in the array the reading is over, or
-    ///              [Instrument#NOT_A_SLICE] where it lies in none
-    private static boolean inInput(final MatchResult match, final byte[] data, final int index) {
-        return index != Instrument.NOT_A_SLICE
-               && match.image() instanceof final TypedValue.Bytes image
-               && image.readArray() == data
-               && image.readOffset() == index;
-    }
-
     /// A record's counted match: what [#processMatch] does for a byte match, less the skip report,
     /// which a reader has no cursor to make. Written out again rather than shared so that the byte
     /// path's compiled form is the one it had.
     ///
-    /// @param inputOffset where the record lies in the input, or [Instrument#UNLOCATABLE]
-    /// @param locateBase  where what its body dispatches is placed from: the record's offset when
-    ///                    its image is the input's bytes, and [Instrument#UNLOCATABLE] otherwise
-    private void processRecord(final CompiledTemplate candidate,
-                               final MatchResult match,
-                               final int matchCount,
-                               final Records records,
-                               final long inputOffset,
-                               final long locateBase,
-                               final Output out,
-                               final boolean ignoreErrors,
-                               final int depth) {
+    /// @param candidate    the template that took the record
+    /// @param match        the record, as the template's groups
+    /// @param matchCount   its count, this record included
+    /// @param records      the reading, which says where the record lies
+    /// @param inputOffset  where the record lies in the input, or [Instrument#UNLOCATABLE]
+    /// @param locateBase   where what its body dispatches is placed from: the record's offset when
+    ///                     its image is the input's bytes, and [Instrument#UNLOCATABLE] otherwise
+    /// @param out          where its body writes
+    /// @param ignoreErrors the level's gate
+    /// @param depth        the level's depth
+    void processRecord(final CompiledTemplate candidate,
+                       final MatchResult match,
+                       final int matchCount,
+                       final Records records,
+                       final long inputOffset,
+                       final long locateBase,
+                       final Output out,
+                       final boolean ignoreErrors,
+                       final int depth) {
         if (depth == 0) {
             functions.countRecord();
         }
@@ -1530,7 +966,10 @@ final class Level {
 
     /// A record's content: its image, or nothing where the format has none or the record is a
     /// value handed on.
-    private static TypedValue image(final MatchResult match) {
+    ///
+    /// @param match the record, as a template's groups
+    /// @return its image, or an empty one
+    static TypedValue image(final MatchResult match) {
         return match.image() instanceof final TypedValue.Bytes image ? image : NO_IMAGE;
     }
 
@@ -1542,7 +981,10 @@ final class Level {
     /// Returns **null when every template may be tried**, which is the shape a level takes
     /// when nothing in it counts its parent's matches — most levels in most configurations — and
     /// which then costs neither the array nor the walk (design 29 §3.1).
-    private boolean[] candidates(final CompiledTemplate[] templates) {
+    ///
+    /// @param templates the level's templates
+    /// @return which of them may be tried, or null for all
+    boolean[] candidates(final CompiledTemplate[] templates) {
         boolean any = false;
         for (final CompiledTemplate candidate : templates) {
             if (candidate.parentOnly() != null) {
@@ -1565,8 +1007,10 @@ final class Level {
     /// entered for (design 51 M10), which is counted among every match of the parent's level, as
     /// DS3 counts it. A template that counts its own is a candidate at every one.
     ///
+    /// @param candidate   the template
     /// @param parentPlace the parent's place, as [Frames#parentPlace] gives it while the level runs
-    private static boolean atParentMatch(final CompiledTemplate candidate, final long parentPlace) {
+    /// @return whether it may be tried in the level
+    static boolean atParentMatch(final CompiledTemplate candidate, final long parentPlace) {
         final int[] parentOnly = candidate.parentOnly();
         if (parentOnly == null) {
             return true;
@@ -1653,16 +1097,26 @@ final class Level {
         body.body(document.body(), match, 1, content, out, 0L, ignoreErrors, ABOVE_THE_ROOT);
     }
 
-    /// @param source how a group of the data becomes a value: a copy over the window, a slice
-    ///               over a value (design 37 §5)
-    /// @param value  the value the content is, or null where it is the input's
-    private MatchResult match(final CompiledTemplate compiledTemplate,
-                              final byte[] data,
-                              final int from,
-                              final int to,
-                              final boolean atCursor,
-                              final ByteSource source,
-                              final TypedValue value) {
+    /// A template asked for its match from the cursor: anchored there, or, in an `any` or classify
+    /// level, as its pattern is anchored; each kind of match by its own method, kept small enough to
+    /// inline here (design 54 B2). A lax search past the cursor is [LaxLevel]'s.
+    ///
+    /// @param compiledTemplate the template asked
+    /// @param data             the content
+    /// @param from             the cursor
+    /// @param to               where the content ends
+    /// @param atCursor         whether a regex asks the anchored question, not its pattern's own
+    /// @param source           how a group of the data becomes a value: a copy over the window, a
+    ///                         slice over a value (design 37 §5)
+    /// @param value            the value the content is, or null where it is the input's
+    /// @return the match, or null where there is none
+    MatchResult match(final CompiledTemplate compiledTemplate,
+                      final byte[] data,
+                      final int from,
+                      final int to,
+                      final boolean atCursor,
+                      final ByteSource source,
+                      final TypedValue value) {
         if (from >= to) {
             return null;
         }
@@ -1690,18 +1144,21 @@ final class Level {
         };
     }
 
-    // Whether the last match() of `template` examined the end of the content it was given without
-    // ending there: a regex or pattern whose matcher reported ByteMatcher.hitEnd(), a match sequence's
-    // part short of bytes or whose pattern hit the end, or a delimited field whose escape or container
-    // token the end cut short. A match that ends at the content's end, as a delimited field without
-    // its delimiter and `all` do, the level judges by where it ends, refused or not. Read straight
-    // after the match, before anything else runs the template's matcher; only where the content is a
-    // window onto longer input does it say the answer is provisional (design 54 §5). Only for content
-    // that was not empty: match() returns at once on empty content, running nothing, and this would
-    // read the last run's flag; the stream loop never attempts on an empty window. Asked here, of the
-    // template, and not recorded by match(): the recording grew match() until regexMatch stopped
-    // inlining into it, as regexMatch's own 3d form once did (design 54 B2).
-    private boolean ranOut(final CompiledTemplate template) {
+    /// Whether the last match() of `template` examined the end of the content it was given without
+    /// ending there: a regex or pattern whose matcher reported ByteMatcher.hitEnd(), a match sequence's
+    /// part short of bytes or whose pattern hit the end, or a delimited field whose escape or container
+    /// token the end cut short. A match that ends at the content's end, as a delimited field without
+    /// its delimiter and `all` do, the level judges by where it ends, refused or not. Read straight
+    /// after the match, before anything else runs the template's matcher; only where the content is a
+    /// window onto longer input does it say the answer is provisional (design 54 §5). Only for content
+    /// that was not empty: match() returns at once on empty content, running nothing, and this would
+    /// read the last run's flag; the stream loop never attempts on an empty window. Asked here, of the
+    /// template, and not recorded by match(): the recording grew match() until regexMatch stopped
+    /// inlining into it, as regexMatch's own 3d form once did (design 54 B2).
+    ///
+    /// @param template the template last asked
+    /// @return whether its last match examined the content's end without ending there
+    boolean ranOut(final CompiledTemplate template) {
         return switch (template.match()) {
             case final CompiledMatch.Delimiter ignored -> splitCutShort[0];
             case final CompiledMatch.Regex regex -> regex.matcher().hitEnd();
@@ -2071,125 +1528,20 @@ final class Level {
 
     /// The encoding a template's captured bytes are in: its own declared override (E3), else
     /// whatever the run settled on — declaration or byte-order mark.
-    private Encoding effective(final CompiledTemplate candidate) {
+    ///
+    /// @param candidate the template
+    /// @return the encoding its groups are tagged with
+    Encoding effective(final CompiledTemplate candidate) {
         return Encoding.resolve(candidate.encoding(), encoding);
     }
 
     /// An absolute input offset, unless the base says the content cannot be located.
+    ///
+    /// @param base   where the content starts in the input, or [Instrument#UNLOCATABLE]
+    /// @param offset an offset in the content
+    /// @return the offset in the input, or [Instrument#UNLOCATABLE]
     static long locate(final long base, final long offset) {
         return base >= Instrument.UNLOCATABLE ? Instrument.UNLOCATABLE : base + offset;
     }
 
-    /// What a lax pass leaves for its level (see [#laxMatch]), and what it keeps of each template
-    /// between and within its rounds of searches; one per level, reused by every pass.
-    private static final class LaxPass {
-
-        /// The template whose match won the pass, or -1.
-        private int winner;
-
-        /// The first template whose read the content's end decided, or -1.
-        private int decided;
-
-        /// Whether each template is asked to search: it was asked at the cursor and did not match there.
-        private final boolean[] searches;
-
-        /// The last start each template's search in the round read from: its match's, or the last it
-        /// was allowed; `NOT_SEARCHED` where it was not searched in the round.
-        private final int[] searchedTo;
-
-        /// Whether each template's search in the round examined the content's end, or its match
-        /// reached it.
-        private final boolean[] reachedEnd;
-
-        /// Whether the last search matched, before its conditions were asked.
-        private boolean matched;
-
-        /// Where each template's search found a match that took nothing, its start in the content, or
-        /// `NOT_SEARCHED`.
-        private final int[] foundNothingAt;
-
-        /// Whether a search in the pass noted a match that took nothing in `foundNothingAt`.
-        private boolean searchFoundNothing;
-
-        /// Where in the input each such match was, or [Instrument#UNLOCATABLE].
-        private final long[] foundNothingPlace;
-
-        /// The matches that took nothing, said once the pass stands.
-        private final TookNothing nothing;
-
-        private LaxPass(final TookNothing nothing) {
-            final int templates = nothing.templates.length;
-            this.searches = new boolean[templates];
-            this.searchedTo = new int[templates];
-            this.reachedEnd = new boolean[templates];
-            this.foundNothingAt = new int[templates];
-            // As a pass leaves it, and a pass clears it only after a search has noted in it
-            Arrays.fill(foundNothingAt, NOT_SEARCHED);
-            this.foundNothingPlace = new long[templates];
-            this.nothing = nothing;
-        }
-    }
-
-    /// A level run's matches that took nothing where they were asked, in a dispatch that takes content.
-    /// Such a match is no match: taken, it could not move the level, so the next template is tried
-    /// there, as DS3 tries it. The author is warned once per template in the run, and only of a pass
-    /// that stands: one the window's end decided is asked again, and may go otherwise.
-    private static final class TookNothing {
-
-        private final CompiledTemplate[] templates;
-
-        /// Each template's place in the input where the pass found it took nothing, or
-        /// `NOT_NOTED`; made on first use, as most runs never need it.
-        private long[] noted;
-
-        /// The templates already warned of in the run; made on first use.
-        private boolean[] warned;
-
-        private boolean pending;
-
-        private TookNothing(final CompiledTemplate[] templates) {
-            this.templates = templates;
-        }
-
-        /// Note that the template at `index` took nothing in this pass, at `at` in the input.
-        private void note(final int index, final long at) {
-            if (warned != null && warned[index]) {
-                return;
-            }
-            if (noted == null) {
-                noted = new long[templates.length];
-                warned = new boolean[templates.length];
-                Arrays.fill(noted, NOT_NOTED);
-            }
-            if (noted[index] == NOT_NOTED) {
-                noted[index] = at;
-                pending = true;
-            }
-        }
-
-        /// Forget the pass's notes: it is to be asked again.
-        private void drop() {
-            if (pending) {
-                Arrays.fill(noted, NOT_NOTED);
-                pending = false;
-            }
-        }
-
-        /// Warn of each template the pass that stands noted, not already warned of.
-        private void say(final MessageLog messages) {
-            if (!pending) {
-                return;
-            }
-            for (int i = 0; i < templates.length; i++) {
-                if (noted[i] != NOT_NOTED) {
-                    warned[i] = true;
-                    messages.add(new Message(Severity.WARNING, "Template '" + templates[i].template().name()
-                            + "' matched but took nothing, which is no match: the next template is tried there."),
-                            noted[i]);
-                    noted[i] = NOT_NOTED;
-                }
-            }
-            pending = false;
-        }
-    }
 }

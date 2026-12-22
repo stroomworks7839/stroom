@@ -11,7 +11,8 @@ word (§6.12): no step's cost is beyond the box's noise. S8's apparent 2% on the
 own row did not survive ten forks the next morning. S10, the first hot step, and S11(a), the
 report and the frame tree out of `Level`, are built and measured (§6.13, §6.14): both neutral.
 S11(a)'s inlining of `runBody` into `processMatch` costs nothing measurable, and its apparent 8%
-on `avro_users` did not survive ten forks.
+on `avro_users` did not survive ten forks. S11(b), the lax and records strategies out of `Level`,
+is built and measured (§6.15): neutral, an apparent 4.4% on `win_sec_strict` gone at twenty forks.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
 56.
 
@@ -594,7 +595,7 @@ steps do not depend on it unless stated.
 | **S8** The readers' shared half. **Cold half done 2026-12-21** (§6.8); `XmlValues` and the passing counters wait with the hot steps | C21, part of C28 | `Picks` in the seam (final primitive arrays, built once from `List<Pick>`), the shared open step, the passing tail, one `MAX_DEPTH`. Split `XmlRecords`: `XmlValues`, `XmlPlaces`, namespace bookkeeping into `RecordingReader`. | These readers are measured. `Picks` is read per record, not per token. `XmlValues.value` is the recursive hot builder: if its row moves, keep `value` where it is and take the two cold extractions. | Functional gate; `JsonParseBenchmark`, `XmlParseBenchmark`, `ParquetReadBenchmark` on the owner's word. |
 | **S9** Regex internals by role. **Done 2026-12-21** (§6.6) but for the `PrintInlining` diff, which waits for the owner's word | C26, C7 | Sub-packages as §5.2. `NodeTree` into three files: `TreeCompiler` (cold), the runtime entry, the nodes together. `Words.assertionHolds`/`examinesEnd` and `Backrefs` become public. | Package and nested-to-top-level moves change no method's bytecode (inferred). This module has recorded cases of trivial edits moving benchmarks, so confirm rather than assume. Almost no test moves (all but one go through the facade). | Regex suites; stage (1); one `PrintInlining` diff on the tree and Pike rows. |
 | **S10** `Run` composes; run constants stop travelling. **Done 2026-12-22** (§6.13), all three stages passed | C15, part of C8 | `Run` constructs `VarRegistry` and every collaborator and closes the `Body`/`Level` cycle explicitly (today `Body` constructs `Level` with `this` escaping). `Level` takes `encoding` at construction; the parameter leaves `dispatch`, `stream`, `offer`. `InputWindow` owns `placed`: `window.place()` replaces eleven ternaries and a parameter on four methods; "the end decided: grow or too large" becomes one method. `ConditionEvaluator`, `VarRegistry`, `Frames` package-private; the one outside test moves in. | Touches `streamLevel`'s body and the per-dispatch signature. Expected neutral or better. | All three stages. |
-| **S11** Split `Level`. **(a) done 2026-12-22** (§6.14), all three stages passed | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
+| **S11** Split `Level`. **(a) done 2026-12-22** (§6.14), all three stages passed. **(b) done 2026-12-22** (§6.15), all three stages passed, `win_sec_strict`'s −4.4% at ten forks bisected to noise at twenty | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves; `TestRun` builds a `Level` and a `Body` as `Run` does, and follows each constructor. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
 | **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
@@ -1382,6 +1383,75 @@ All were fixed.
 
 **Gate.** Every Shapeshifter module's tests and Checkstyle (config, engine, regex, pipeline, the
 three formats, xmlbench) and `formatSeam`; the engine's again after the review's fixes (1,986
+tests).
+
+### 6.15 S11(b), built (2026-12-22)
+
+**What moved.** Out of `Level`, into three classes in `exec`. `LaxLevel` is the lax strategy
+(design 54 Q2): `laxLevel`, `laxStream`, `laxMatch`, `laxSearch` and `takeLax` as `dispatch`,
+`stream`, `pass`, `search` and `take`, with `foundNothing`, `roundDecided`, `searchingMatch`,
+`searches`, `matcherOf`, `FIRST_SPAN`, `NOT_SEARCHED` and `LaxPass`. `LaxPass` now carries what
+no pass changes: the templates, which may be tried, the counts, the parent's match frame, the
+output, the depth and the gate, made once a level as before, so `pass` takes nine arguments
+where `laxMatch` took fifteen, and reads the six into locals as it starts. `RecordOffer` is the
+records' strategy: `offerLevel` as `offer`, with `untaken`, `throughMode`, `fill`, `unreadable`,
+`indexOf` and `inInput`. `Level.offer` keeps its frame bracket and hands the rest over;
+`processRecord` and `runRecord` stay, for `Winner` (S11(c)) beside the byte twins. `TookNothing`,
+which the strict loops and the lax pass share, is its own file. The `Level` services the two
+strategies call (`match`, `ranOut`, `holds`, `candidates`, `atParentMatch`, `processMatch`,
+`processEater`, `processRecord`, `enter`, `exit`, `refilled`, `effective`, `image`) are
+package-private; `Level` is final, so the calls stay statically bound. `Run` builds both
+strategies and tells the level with `runsWith(body, lax, records)`, which replaces
+`runsBodiesWith`. `Level` is 1,475 lines, from 2,192.
+
+**Stage (1).** The moved methods are their old sizes but for the field loads that replace
+arguments and private calls: `pass` 687 to 696, `search` 281 to 303 and `searchingMatch` 308 to
+310 (both pinned under 325 in `TestMethodSizes` now), `take` 97 to 130, `RecordOffer.offer` 897
+to 908, `roundDecided` 97 to 103; the level-entry methods smaller (`dispatch` 192 to 167,
+`stream` 257 to 236); `dispatchLevel` and `streamLevel` three bytes each. Sizes here are the last
+instruction's offset, as `/home/dev1/bin/method-sizes.sh` prints them; the script had never
+printed each class's last method, and now does (S10's and S11(a)'s comparisons are unaffected:
+`Level`'s last method, `locate`, did not change).
+
+**Stage (2), on the owner's word.** `PrintInlining` on the lax rows (`win_sec`, `win_sec_xml`,
+`win_sec_strict`, `apache_httpd`) and `avro_users`, HEAD fffa0e6832 against the change, HEAD twice
+as the control (31 to 135 callees differ in it), `design/benchmarks/2026-12-22-s11b/`. Every moved
+method has its original's verdict: `search` and `searchingMatch` inline into `pass` where
+`laxSearch` and `searchingMatch` inlined into `laxMatch`, `pass` compiles on its own as
+`laxMatch` did, `take` is refused as `takeLax` was, and `RecordOffer.offer` is `offerLevel`
+callee for callee. The rest is within the control's differences.
+
+**Stage (3), on the owner's word.** Those five rows at ten forks, two alternated rounds of five:
+`avro_users` +1.3%, `apache_httpd` −0.9%, `win_sec` −1.1%, `win_sec_xml` −2.5% (rounds −3.5%,
+−1.5%), `win_sec_strict` **−4.4%** (rounds −5.5%, −3.4%; every fork of the change at or below
+the slowest of HEAD's, 44.9 to 46.7 against 46.7 to 49.6 ops/s). `win_sec_strict` has two strict
+modes and one lax. Stage (2) did not explain it, so it was bisected, on the owner's word: HEAD,
+the change, and a variant that moves the lax methods unchanged, `LaxPass` absorbing nothing
+(their bodies as in `Level` but for `level.` on its services), rotated over four rounds of five
+forks on the two rows. `win_sec_strict`: the change +1.3% (every round faster, +0.7% to +1.8%),
+the variant +2.1%. `win_sec_xml`: the change −2.3%, all of it one fork at 66 ops/s against about
+100 (its round −7.9%, the other three −0.1% to −1.1%), the variant +0.7%. The −4.4% was HEAD's
+forks that afternoon (48.0 ops/s against 46.5 here), not the change, though at ten forks no fork
+of the one reached the other's range. Neutral; the absorption is kept. Moving alone grew
+`laxMatch` (687 to 698) and `takeLax` (97 to 103) as much as the absorption grew them.
+
+**Tests.** `TestTookNothing` (4: nothing noted says nothing, each template warned of where it was
+first noted, once a run, a pass asked again forgets); `TestMethodSizes.theLaxSearchStaysUnderTheHotMethodSize`.
+The strategies' behaviour is pinned by the suites that pinned it in `Level`: lax by `TestLevel`,
+`TestStreamRoot`, `TestBufferSize`, `TestConditions`, `TestInstrument`, `TestTrailingHoleRead`,
+`TestEngineBehaviour` and the fixtures; records by `TestRecordLevel`.
+
+**Reviewed.** An independent review found no behaviour change, having compared every moved method
+with its original, each argument `LaxPass` now carries against every former call, the order of
+the level's set-up in `stream`, and every `level` in `RecordOffer.offer`, where the `RecordLevel`
+parameter shadows the `Level` field. It found `search` and `searchingMatch` close to 325 and
+unpinned, continuation parameters misaligned after the renames and the dropped `private`s,
+incomplete docs on the newly package-private methods and the constructor, a doc link naming the
+wrong counterpart, `Level`'s class doc silent on the two strategies, and design 54 naming the old
+methods. All were fixed.
+
+**Gate.** Every Shapeshifter module's tests and Checkstyle (config, engine, regex, pipeline, the
+three formats, xmlbench) and `formatSeam`; the engine's again after the review's fixes (1,989
 tests).
 
 ## 7. Left alone
